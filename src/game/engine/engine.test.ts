@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { addLogToFire, blowOnFire, canIgnite, createGame, igniteGame, resolveGather, startGather, tickGame } from './GameEngine'
+import { FIRE_CONFIG as C, REWARD_CONFIG } from '../config/fire.config'
+
+const T0 = 1_000_000
+
+describe('engine', () => {
+  it('starts unlit with inventory', () => {
+    const g = createGame(T0)
+    expect(g.fire.isBurning).toBe(false)
+    expect(g.inventory.stones).toBe(2)
+    expect(canIgnite(g)).toBe(true)
+  })
+
+  it('ignites consuming a branch', () => {
+    const g = igniteGame(createGame(T0), T0)
+    expect(g.fire.isBurning).toBe(true)
+    expect(g.inventory.branches).toBe(5)
+    expect(g.fire.intensity).toBe(C.igniteIntensity)
+  })
+
+  it('cannot ignite without stones or branches, or when already burning', () => {
+    const g = createGame(T0)
+    const noStones = { ...g, inventory: { ...g.inventory, stones: 1 } }
+    expect(igniteGame(noStones, T0)).toBe(noStones)
+    const noBranches = { ...g, inventory: { ...g.inventory, branches: 0 } }
+    expect(igniteGame(noBranches, T0)).toBe(noBranches)
+    const lit = igniteGame(g, T0)
+    expect(igniteGame(lit, T0)).toBe(lit)
+  })
+
+  it('consumes fuel by timestamps (offline gap)', () => {
+    const g = tickGame(igniteGame(createGame(T0), T0), T0 + 100_000)
+    expect(g.fire.fuelSeconds).toBeCloseTo(C.branchFuelSeconds - 100)
+    expect(g.fire.isBurning).toBe(true)
+  })
+
+  it('goes out when fuel runs out', () => {
+    const g = tickGame(igniteGame(createGame(T0), T0), T0 + 10_000_000)
+    expect(g.fire.isBurning).toBe(false)
+    expect(g.fire.intensity).toBe(0)
+  })
+
+  it('adds log and blow only while burning, capped at 100', () => {
+    const cold = createGame(T0)
+    expect(addLogToFire(cold, T0)).toBe(cold)
+    let g = igniteGame(cold, T0)
+    g = addLogToFire(g, T0)
+    expect(g.inventory.logs).toBe(2)
+    for (let i = 0; i < 20; i++) g = blowOnFire(g, T0)
+    expect(g.fire.intensity).toBe(100)
+  })
+})
+
+describe('cardboard & hints', () => {
+  it('boosts temporarily and consumes cardboard', async () => {
+    const { applyCardboard } = await import('./GameEngine')
+    const { effectiveIntensity } = await import('./FireSimulation')
+    const g = applyCardboard(igniteGame(createGame(T0), T0), T0)
+    expect(g.inventory.cardboard).toBe(1)
+    expect(effectiveIntensity(g.fire, T0 + 1000)).toBeGreaterThan(g.fire.intensity + 50)
+    expect(effectiveIntensity(g.fire, T0 + C.cardboardBoostMs + 1)).toBe(g.fire.intensity)
+  })
+  it('fuel hint is a vague range', async () => {
+    const { fuelHint } = await import('./FireSimulation')
+    expect(fuelHint(600)).toBe('entre 7 y 15 min')
+  })
+})
+
+describe('burn timers', () => {
+  it('continuous resets on death, total accumulates', () => {
+    let g = igniteGame(createGame(T0), T0)
+    g = tickGame(g, T0 + 100_000)
+    expect(g.fire.burnSeconds).toBeCloseTo(100)
+    g = tickGame(g, T0 + 10_000_000) // long gap: dies
+    expect(g.fire.isBurning).toBe(false)
+    expect(g.fire.burnSeconds).toBe(0)
+    expect(g.fire.totalBurnSeconds).toBeGreaterThan(100)
+    expect(g.fire.totalBurnSeconds).toBeLessThanOrEqual(C.branchFuelSeconds)
+    const t = g.fire.totalBurnSeconds
+    g = tickGame(g, T0 + 20_000_000)
+    expect(g.fire.totalBurnSeconds).toBe(t)
+  })
+})
+
+describe('rewards', () => {
+  const lit = (g: ReturnType<typeof createGame>, secs: number, watching: boolean) => {
+    // step in 10 min chunks, keeping the fire fed so it never dies
+    let cur = g
+    for (let t = 600; t <= secs; t += 600) {
+      cur = { ...cur, fire: { ...cur.fire, fuelSeconds: 1e6, intensity: 100 } }
+      cur = tickGame(cur, T0 + t * 1000, watching)
+    }
+    return cur
+  }
+  const start = () => igniteGame(createGame(T0), T0)
+
+  it('passive: lit fire grants branch every 30 min and log every 60 min', () => {
+    const g = lit(start(), 3600, false)
+    expect(g.inventory.branches).toBe(5 + 2)
+    expect(g.inventory.logs).toBe(3 + 1)
+  })
+  it('watching grants more than passive alone', () => {
+    const w = lit(start(), 1800, true)
+    const p = lit(start(), 1800, false)
+    expect(w.inventory.branches).toBe(5 + 6 + 1) // 30 min: 6 watch + 1 passive
+    expect(w.inventory.logs).toBe(3 + 2) // 30 min / 15 min
+    expect(p.inventory.branches).toBe(5 + 1)
+    expect(p.inventory.logs).toBe(3)
+  })
+  it('unlit fire accrues nothing', () => {
+    const g = tickGame(createGame(T0), T0 + 7_200_000, true)
+    expect(g.inventory).toEqual(createGame(T0).inventory)
+  })
+})
+
+describe('gather', () => {
+  const G = REWARD_CONFIG.gatherSeconds * 1000
+  const seq = (...v: number[]) => { let i = 0; return () => v[i++] }
+  it('cannot start twice and does not resolve early', () => {
+    const g = startGather(createGame(T0), T0)
+    expect(g.gatherEndsAt).toBe(T0 + G)
+    expect(startGather(g, T0 + 1000)).toBe(g)
+    expect(resolveGather(g, T0 + G - 1).result).toBeNull()
+  })
+  it('rolls branch (30%) and log (10%) independently', () => {
+    const g = startGather(createGame(T0), T0)
+    const a = resolveGather(g, T0 + G, seq(0.2, 0.9))
+    expect(a.result).toEqual({ branches: 1, logs: 0 })
+    expect(a.game.inventory.branches).toBe(7)
+    expect(a.game.gatherEndsAt).toBe(0)
+    expect(resolveGather(g, T0 + G, seq(0.9, 0.05)).result).toEqual({ branches: 0, logs: 1 })
+    expect(resolveGather(g, T0 + G, seq(0.9, 0.9)).result).toEqual({ branches: 0, logs: 0 })
+  })
+  it('does not consume stones on ignite', () => {
+    expect(igniteGame(createGame(T0), T0).inventory.stones).toBe(2)
+  })
+})
