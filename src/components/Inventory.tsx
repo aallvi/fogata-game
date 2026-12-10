@@ -12,6 +12,12 @@ const capText = (level: number) => {
   return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`
 }
 
+/** Smooth fill: pure CSS animation, offset by time already elapsed at mount (not tied to store ticks). */
+function GatherBar({ endsAt, totalMs }: { endsAt: number; totalMs: number }) {
+  const [offset] = useState(() => Math.min(totalMs, Math.max(0, totalMs - (endsAt - Date.now()))))
+  return <div className="meter"><i style={{ width: '100%', animation: `gather-fill ${totalMs}ms linear ${-offset}ms both` }} /></div>
+}
+
 export function Inventory() {
   const [panel, setPanel] = useState<'bag' | 'actions' | 'status' | null>(null)
   const bagRef = useRef<HTMLDivElement>(null)
@@ -33,27 +39,19 @@ export function Inventory() {
     if (r && (r.branches > 0 || r.logs > 0)) ambientAudio.playReward()
   }, [lastGatherAt])
   const state = useGameStore()
-  const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, meditate, gatherEndsAt, lastGather } = state
+  const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, contemplate, gatherEndsAt } = state
   // `fire.lastUpdated` advances on every store tick, so it doubles as a pure "now"
   const now = fire.lastUpdated
   const gatherMs = REWARD_CONFIG.gatherSeconds * 1000
-  const gatherPct = gatherEndsAt > 0 ? Math.min(100, Math.max(4, (1 - (gatherEndsAt - now) / gatherMs) * 100)) : 0
-  let notice: string | null = null
-  if (lastGather && now - lastGather.at < 5000) { // matches .gather-result animation length
-    const found = [lastGather.branches > 0 && '1 rama', lastGather.logs > 0 && '1 tronco'].filter(Boolean)
-    notice = found.length ? `Encontraste ${found.join(' y ')}` : 'No se encontraron recursos'
-  }
 
   return (
     <>
       {gatherEndsAt > 0 ? (
         <div className="gather-notice gather-progress" role="status">
           <span>{gatherPhrase(gatherEndsAt - gatherMs, now)}</span>
-          <div className="meter"><i style={{ width: `${gatherPct}%` }} /></div>
+          <GatherBar key={gatherEndsAt} endsAt={gatherEndsAt} totalMs={gatherMs} />
         </div>
-      ) : (
-        notice && <div key={lastGather?.at} className="gather-notice gather-result" role="status">{notice}</div>
-      )}
+      ) : null}
       <div className="hud" ref={statusRef}>
         {fire.isBurning ? (
           <>
@@ -132,10 +130,10 @@ export function Inventory() {
             </button>
             <button
               className="gather-btn"
-              disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.meditateCost}
-              onClick={() => { meditate(); setPanel(null) }}
+              disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.contemplateCost}
+              onClick={() => { contemplate(); setPanel(null) }}
             >
-              {state.energy < ENERGY_CONFIG.meditateCost ? 'Sin energía' : `Meditar · ${ENERGY_CONFIG.meditateCost} ⚡`}
+              {state.energy < ENERGY_CONFIG.contemplateCost ? 'Sin energía' : `Contemplar · ${ENERGY_CONFIG.contemplateCost} ⚡`}
             </button>
           </div>
         )}

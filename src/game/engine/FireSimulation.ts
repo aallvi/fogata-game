@@ -4,13 +4,15 @@ import { FIRE_CONFIG as C } from '../config/fire.config'
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 export function createFire(now: number): FireState {
-  return { intensity: 0, fuelSeconds: 0, isBurning: false, lastUpdated: now, boostUntil: 0, burnSeconds: 0, totalBurnSeconds: 0 }
+  return { intensity: 0, fuelSeconds: 0, isBurning: false, lastUpdated: now, boostUntil: 0, burnSeconds: 0, totalBurnSeconds: 0, bestBurnSeconds: 0 }
 }
 
 /** Advance simulation to `now` using timestamps (also valid for offline gaps). */
 export function updateFire(fire: FireState, now: number): FireState {
-  const elapsed = Math.max(0, (now - fire.lastUpdated) / 1000)
   if (!fire.isBurning) return { ...fire, lastUpdated: now, boostUntil: 0, burnSeconds: 0 }
+  // whole seconds only (fuel stays an integer); the remainder carries over via lastUpdated
+  const elapsed = Math.max(0, Math.floor((now - fire.lastUpdated) / 1000))
+  if (elapsed === 0) return fire
   const fuelSeconds = Math.max(0, fire.fuelSeconds - elapsed)
   const burning = fuelSeconds > 0
   const intensity = burning
@@ -23,10 +25,11 @@ export function updateFire(fire: FireState, now: number): FireState {
     intensity,
     fuelSeconds,
     isBurning,
-    lastUpdated: now,
+    lastUpdated: isBurning ? fire.lastUpdated + elapsed * 1000 : now,
     boostUntil: isBurning ? fire.boostUntil : 0,
     burnSeconds: isBurning ? fire.burnSeconds + lit : 0,
     totalBurnSeconds: fire.totalBurnSeconds + lit,
+    bestBurnSeconds: Math.max(fire.bestBurnSeconds, fire.burnSeconds + lit),
   }
 }
 
@@ -65,6 +68,7 @@ export function igniteFire(fire: FireState, now: number): FireState {
     boostUntil: 0,
     burnSeconds: 0,
     totalBurnSeconds: fire.totalBurnSeconds,
+    bestBurnSeconds: fire.bestBurnSeconds,
   }
 }
 

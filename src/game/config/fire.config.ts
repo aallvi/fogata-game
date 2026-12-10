@@ -30,11 +30,11 @@ export const REWARD_CONFIG = {
   passiveBranchEvery: 30 * 60,
   passiveLogEvery: 60 * 60,
   /** fire lit while the tab is visible (stacks on top of passive) */
-  watchBranchEvery: 30 * 60,
-  watchLogEvery: 60 * 60,
+  watchBranchEvery: 10 * 60,
+  watchLogEvery: 25 * 60,
   gatherSeconds: 12,
-  gatherBranchChance: 0.40,
-  gatherLogChance: 0.20,
+  gatherBranchChance: 0.50,
+  gatherLogChance: 0.30,
 } as const
 
 export const INITIAL_INVENTORY = { logs: 3, branches: 6, stones: 2, cardboard: 2 } as const

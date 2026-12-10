@@ -18,17 +18,22 @@ export interface GameState {
   gatherEndsAt: number
   /** 0..ENERGY_CONFIG.max, spent by actions */
   energy: number
-  /** timestamp (ms) when the current meditation started; 0 = not meditating (not persisted) */
-  meditatingSince: number
-  /** energy right after paying the meditation cost */
-  meditationStartEnergy: number
+  /** timestamp (ms) when the current contemplation started; 0 = not contemplating (not persisted) */
+  contemplatingSince: number
+  /** energy right after paying the contemplation cost */
+  contemplationStartEnergy: number
+  /** xp gained during the current contemplation (energy at max, fire lit) */
+  contemplationXp: number
+  /** lit seconds at max energy accumulated towards the next contemplation xp */
+  contemplationXpAcc: number
   /** timestamp (ms) up to which loss-event rolls have been applied */
   lastEventAt: number
 }
 
-export interface MeditationResult {
+export interface ContemplationResult {
   seconds: number
   gained: number
+  xp: number
 }
 
 export interface GatherResult {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ENERGY_CONFIG } from '../config/energy.config'
-import { MEDITATION_PHRASES, MEDITATION_PHRASE_SECONDS, meditationPhrase } from '../config/meditation.config'
+import { CONTEMPLATION_PHRASES, CONTEMPLATION_PHRASE_SECONDS, contemplationPhrase } from '../config/contemplation.config'
 import { addLogToFire, blowOnFire, canIgnite, createGame, igniteGame, resolveGather, startGather, tickGame } from './GameEngine'
 import { FIRE_CONFIG as C, REWARD_CONFIG } from '../config/fire.config'
 
@@ -83,6 +83,16 @@ describe('burn timers', () => {
     g = tickGame(g, T0 + 20_000_000)
     expect(g.fire.totalBurnSeconds).toBe(t)
   })
+  it('best continuous record keeps the longest streak', () => {
+    let g = igniteGame(createGame(T0), T0)
+    g = tickGame(g, T0 + 10_000_000) // dies: streak becomes the record
+    const best = g.fire.bestBurnSeconds
+    expect(best).toBeGreaterThan(100)
+    expect(g.fire.burnSeconds).toBe(0)
+    g = igniteGame(g, T0 + 20_000_000)
+    g = tickGame(g, T0 + 20_000_000 + 50_000) // shorter streak
+    expect(g.fire.bestBurnSeconds).toBe(best)
+  })
 })
 
 describe('rewards', () => {
@@ -105,10 +115,10 @@ describe('rewards', () => {
   it('watching grants more than passive alone', () => {
     const w = lit(start(), 3600, true)
     const p = lit(start(), 3600, false)
-    expect(w.inventory.branches).toBe(5 + 2 + 2) // 60 min: 2 watch + 2 passive
-    expect(w.inventory.logs).toBe(3 + 1 + 1) // 1 watch + 1 passive
-    expect(p.inventory.branches).toBe(5 + 2)
-    expect(p.inventory.logs).toBe(3 + 1)
+    expect(w.inventory.branches).toBe(5 + Math.floor(3600 / REWARD_CONFIG.passiveBranchEvery) + Math.floor(3600 / REWARD_CONFIG.watchBranchEvery))
+    expect(w.inventory.logs).toBe(3 + Math.floor(3600 / REWARD_CONFIG.passiveLogEvery) + Math.floor(3600 / REWARD_CONFIG.watchLogEvery))
+    expect(p.inventory.branches).toBe(5 + Math.floor(3600 / REWARD_CONFIG.passiveBranchEvery))
+    expect(p.inventory.logs).toBe(3 + Math.floor(3600 / REWARD_CONFIG.passiveLogEvery))
   })
   it('unlit fire accrues nothing', () => {
     const g = tickGame(createGame(T0), T0 + 7_200_000, true)
@@ -139,13 +149,13 @@ describe('gather', () => {
   })
 })
 
-describe('meditation phrases', () => {
+describe('contemplation phrases', () => {
   it('has 50 phrases, changes every step, never repeats back to back', () => {
-    expect(MEDITATION_PHRASES.length).toBe(50)
-    const step = MEDITATION_PHRASE_SECONDS * 1000
-    expect(meditationPhrase(T0, T0)).toBe(meditationPhrase(T0, T0 + step - 1))
+    expect(CONTEMPLATION_PHRASES.length).toBe(50)
+    const step = CONTEMPLATION_PHRASE_SECONDS * 1000
+    expect(contemplationPhrase(T0, T0)).toBe(contemplationPhrase(T0, T0 + step - 1))
     for (let i = 0; i < 100; i++) {
-      expect(meditationPhrase(T0, T0 + i * step)).not.toBe(meditationPhrase(T0, T0 + (i + 1) * step))
+      expect(contemplationPhrase(T0, T0 + i * step)).not.toBe(contemplationPhrase(T0, T0 + (i + 1) * step))
     }
   })
 })
@@ -163,7 +173,7 @@ describe('energy', () => {
   it('recharges faster when watching than in background, capped at max', () => {
     const base = { ...lit(T0), energy: 0 }
     const dt = 2 * 60 * 1000
-    expect(tickGame(base, T0 + dt, true).energy).toBeCloseTo(0.4)
+    expect(tickGame(base, T0 + dt, true).energy).toBeCloseTo(2 * E.activePerMin)
     expect(tickGame(base, T0 + dt, false).energy).toBeCloseTo(2 / 30)
     expect(tickGame({ ...base, energy: E.max - 0.1 }, T0 + dt, true).energy).toBe(E.max)
   })
@@ -173,11 +183,19 @@ describe('energy', () => {
     expect(tickGame(g, T0 + 60 * 60 * 1000).energy).toBeCloseTo(1)
   })
 
-  it('meditation gives 1/min with fire lit, 0.5/min with fire out', () => {
+  it('contemplation uses its own regen rates (lit vs fire out)', () => {
     const dt = 60 * 1000
-    const out = { ...createGame(T0), energy: 0, meditatingSince: T0 }
-    expect(tickGame(out, T0 + dt).energy).toBeCloseTo(E.meditateUnlitPerMin)
-    const on = { ...lit(T0), energy: 0, meditatingSince: T0 }
-    expect(tickGame(on, T0 + dt).energy).toBeCloseTo(E.meditatePerMin)
+    const out = { ...createGame(T0), energy: 0, contemplatingSince: T0 }
+    expect(tickGame(out, T0 + dt).energy).toBeCloseTo(E.contemplateUnlitPerMin)
+    const on = { ...lit(T0), energy: 0, contemplatingSince: T0 }
+    expect(tickGame(on, T0 + dt).energy).toBeCloseTo(E.contemplatePerMin)
+  })
+
+  it('contemplating at max energy with fire lit gives 1 xp per 30 s; none if fire is out', () => {
+    const dt = 60 * 1000
+    const out = tickGame({ ...createGame(T0), contemplatingSince: T0 }, T0 + dt)
+    expect(out.contemplationXp).toBe(0)
+    const on = tickGame({ ...lit(T0), contemplatingSince: T0 }, T0 + dt)
+    expect(on.contemplationXp).toBe(2)
   })
 })

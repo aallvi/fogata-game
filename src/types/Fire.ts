@@ -11,4 +11,6 @@ export interface FireState {
   burnSeconds: number
   /** accumulated seconds lit across all sessions */
   totalBurnSeconds: number
+  /** record of continuous seconds lit */
+  bestBurnSeconds: number
 }

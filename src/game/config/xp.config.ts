@@ -10,6 +10,9 @@ export const XP_CONFIG = {
   branch: 2,
   cardboard: 1,
   gather: 3,
+  /** while contemplating with full energy and the fire lit: `contemplateXp` per `contemplateXpEverySeconds` of lit fire */
+  contemplateXp: 1,
+  contemplateXpEverySeconds: 30,
   /** granted for every level gained */
   levelUp: {
     energyMaxPerLevel: 2,

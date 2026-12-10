@@ -1,12 +1,12 @@
 import type { FireState } from '../../types/Fire'
-import type { GameState, GatherResult, MeditationResult, Rewards } from '../../types/Game'
+import type { GameState, GatherResult, ContemplationResult, Rewards } from '../../types/Game'
 import { INITIAL_INVENTORY, FIRE_CONFIG as C, REWARD_CONFIG as R } from '../config/fire.config'
 import { ENERGY_CONFIG as ENERGY } from '../config/energy.config'
 import { XP_CONFIG as XP } from '../config/xp.config'
 import { addExperience, maxEnergy } from './Experience'
 import { addFuel, blowFire, createFire, igniteFire, updateFire, boostFireWithCardboard, wouldOverheat } from './FireSimulation'
 
-const rollFuel = ([min, max]: readonly [number, number], rng: () => number) => min + rng() * (max - min)
+const rollFuel = ([min, max]: readonly [number, number], rng: () => number) => Math.round(min + rng() * (max - min))
 
 export const createRewards = (): Rewards => ({ passive: { branch: 0, log: 0 }, watch: { branch: 0, log: 0 } })
 
@@ -20,8 +20,10 @@ export function createGame(now: number): GameState {
     gatherEndsAt: 0,
     energy: maxEnergy(1),
     lastEventAt: now,
-    meditatingSince: 0,
-    meditationStartEnergy: 0,
+    contemplatingSince: 0,
+    contemplationStartEnergy: 0,
+    contemplationXp: 0,
+    contemplationXpAcc: 0,
   }
 }
 
@@ -39,19 +41,34 @@ function accrue(acc: number, seconds: number, every: number): [number, number] {
 export function tickGame(g: GameState, now: number, watching = false): GameState {
   const t = tickItems(g, now, watching)
   const lit = t.fire.totalBurnSeconds - g.fire.totalBurnSeconds
-  return addExperience(t, (lit / 60) * (watching ? XP.watchPerMin : XP.passivePerMin))
+  let xp = (lit / 60) * (watching ? XP.watchPerMin : XP.passivePerMin)
+  let next = t
+  if (g.contemplatingSince > 0 && lit > 0) {
+    // lit seconds spent with energy already full (regen that overflowed the cap)
+    const overflow = Math.max(0, g.energy + energyRegen(g, lit, now, watching) - maxEnergy(g.level))
+    const atMax = Math.min(lit, overflow / (ENERGY.contemplatePerMin / 60))
+    const [acc, n] = accrue(g.contemplationXpAcc ?? 0, atMax, XP.contemplateXpEverySeconds)
+    const gained = n * XP.contemplateXp
+    xp += gained
+    next = { ...t, contemplationXpAcc: acc, contemplationXp: (g.contemplationXp ?? 0) + gained }
+  }
+  return addExperience(next, xp)
+}
+
+/** Energy regenerated between `g.fire.lastUpdated` and `now` (before the max cap). */
+function energyRegen(g: GameState, lit: number, now: number, watching: boolean): number {
+  const unlit = Math.max(0, (now - g.fire.lastUpdated) / 1000 - lit)
+  const perMin = watching ? ENERGY.activePerMin : ENERGY.backgroundPerMin
+  return g.contemplatingSince > 0
+    ? (lit * ENERGY.contemplatePerMin + unlit * ENERGY.contemplateUnlitPerMin) / 60
+    : (lit * perMin + unlit * ENERGY.idlePerMin) / 60
 }
 
 /** Like `tickGame` but without xp (so item rewards can be told apart from level-up rewards). */
 export function tickItems(g: GameState, now: number, watching = false): GameState {
   const fire = updateFire(g.fire, now)
   const lit = fire.totalBurnSeconds - g.fire.totalBurnSeconds
-  const unlit = Math.max(0, (now - g.fire.lastUpdated) / 1000 - lit)
-  const perMin = watching ? ENERGY.activePerMin : ENERGY.backgroundPerMin
-  const regen = g.meditatingSince > 0
-    ? (lit * ENERGY.meditatePerMin + unlit * ENERGY.meditateUnlitPerMin) / 60
-    : (lit * perMin + unlit * ENERGY.idlePerMin) / 60
-  const energy = Math.min(maxEnergy(g.level), g.energy + regen)
+  const energy = Math.min(maxEnergy(g.level), g.energy + energyRegen(g, lit, now, watching))
   if (lit <= 0) return { ...g, fire, energy }
   const { passive, watch } = g.rewards
   const [pb, pbN] = accrue(passive.branch, lit, R.passiveBranchEvery)
@@ -77,20 +94,20 @@ export function startGather(g: GameState, now: number): GameState {
   return { ...g, energy: g.energy - ENERGY.gatherCost, gatherEndsAt: now + R.gatherSeconds * 1000 }
 }
 
-/** Starts meditating (costs energy). Returns the same object if not possible. */
-export function startMeditate(g: GameState, now: number): GameState {
-  if (g.meditatingSince > 0 || g.gatherEndsAt > 0 || g.energy < ENERGY.meditateCost) return g
-  const energy = g.energy - ENERGY.meditateCost
-  return { ...g, energy, meditatingSince: now, meditationStartEnergy: energy }
+/** Starts contemplating (costs energy). Returns the same object if not possible. */
+export function startContemplate(g: GameState, now: number): GameState {
+  if (g.contemplatingSince > 0 || g.gatherEndsAt > 0 || g.energy < ENERGY.contemplateCost) return g
+  const energy = g.energy - ENERGY.contemplateCost
+  return { ...g, energy, contemplatingSince: now, contemplationStartEnergy: energy, contemplationXp: 0, contemplationXpAcc: 0 }
 }
 
-/** Ends meditation; `result` is null when not meditating. */
-export function endMeditate(g: GameState, now: number): { game: GameState; result: MeditationResult | null } {
-  if (g.meditatingSince <= 0) return { game: g, result: null }
+/** Ends contemplation; `result` is null when not contemplating. */
+export function endContemplate(g: GameState, now: number): { game: GameState; result: ContemplationResult | null } {
+  if (g.contemplatingSince <= 0) return { game: g, result: null }
   const t = tickGame(g, now, true)
   return {
-    game: { ...t, meditatingSince: 0, meditationStartEnergy: 0 },
-    result: { seconds: Math.max(0, Math.round((now - g.meditatingSince) / 1000)), gained: Math.max(0, t.energy - g.meditationStartEnergy) },
+    game: { ...t, contemplatingSince: 0, contemplationStartEnergy: 0, contemplationXp: 0, contemplationXpAcc: 0 },
+    result: { seconds: Math.max(0, Math.round((now - g.contemplatingSince) / 1000)), gained: Math.max(0, t.energy - g.contemplationStartEnergy), xp: t.contemplationXp },
   }
 }
 

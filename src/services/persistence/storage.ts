@@ -42,6 +42,7 @@ export function loadGame(now: number): GameState {
         boostUntil: num(f.boostUntil, 0),
         burnSeconds: num(f.burnSeconds, 0),
         totalBurnSeconds: num(f.totalBurnSeconds, 0),
+        bestBurnSeconds: Math.max(num(f.bestBurnSeconds, 0), num(f.burnSeconds, 0)),
       },
       rewards: {
         passive: { branch: num(d.rewards?.passive?.branch, 0), log: num(d.rewards?.passive?.log, 0) },
@@ -50,8 +51,10 @@ export function loadGame(now: number): GameState {
       gatherEndsAt: num(d.gatherEndsAt, 0),
       lastEventAt: num(d.lastEventAt, now),
       energy: 0,
-      meditatingSince: 0,
-      meditationStartEnergy: 0,
+      contemplatingSince: 0,
+      contemplationStartEnergy: 0,
+      contemplationXp: 0,
+      contemplationXpAcc: 0,
     }
     g.energy = Math.min(maxEnergy(g.level), Math.max(0, num(d.energy, maxEnergy(g.level))))
     return tickGame(g, now) // applies offline time

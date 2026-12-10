@@ -76,8 +76,12 @@ export function Settings() {
           </div>
           <h3>Fogata</h3>
           <div className="timer main">
-            <span>Encendida seguida</span>
+            <span>Encendida</span>
             <b>{formatDuration(fire.burnSeconds)}</b>
+          </div>
+          <div className="timer">
+            <span>Récord encendida</span>
+            <b>{formatDuration(Math.max(fire.bestBurnSeconds, fire.burnSeconds))}</b>
           </div>
           <div className="timer">
             <span>Total acumulado</span>
