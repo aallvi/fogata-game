@@ -14,6 +14,14 @@ export const FIRE_CONFIG = {
   intensityDecayPerSecond: 0.05,
   stonesToIgnite: 2,
   branchesToIgnite: 1,
+  /** max fuel the player can control at level 1 (seconds) */
+  baseMaxFuelSeconds: 2 * 3600,
+  /** multiplier per level on the max fuel */
+  maxFuelGrowthPerLevel: 1.25,
+  /** absolute ceiling of the max fuel (seconds) */
+  maxFuelCapSeconds: 12 * 3600,
+  /** energy lost when adding fuel over the limit */
+  burnEnergyCost: 1,
 } as const
 
 /** Item rewards. Seconds of lit fire needed per item. */
@@ -22,11 +30,11 @@ export const REWARD_CONFIG = {
   passiveBranchEvery: 30 * 60,
   passiveLogEvery: 60 * 60,
   /** fire lit while the tab is visible (stacks on top of passive) */
-  watchBranchEvery: 5 * 60,
-  watchLogEvery: 15 * 60,
+  watchBranchEvery: 30 * 60,
+  watchLogEvery: 60 * 60,
   gatherSeconds: 12,
-  gatherBranchChance: 0.3,
-  gatherLogChance: 0.1,
+  gatherBranchChance: 0.35,
+  gatherLogChance: 0.15,
 } as const
 
 export const INITIAL_INVENTORY = { logs: 3, branches: 6, stones: 2, cardboard: 2 } as const

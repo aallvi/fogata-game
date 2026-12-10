@@ -65,6 +65,42 @@ export class AmbientAudio {
     })
   }
 
+  /** Sizzle + short pained blip for getting burned. */
+  playBurn() {
+    const ctx = this.ctx
+    if (!ctx || this.muted) return
+    const t = ctx.currentTime + 0.01
+    void ctx.resume()
+    // white noise (the shared buffer is brown noise: almost no highs, inaudible after a highpass)
+    const white = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1), ctx.sampleRate)
+    const d = white.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    const src = ctx.createBufferSource()
+    src.buffer = white
+    const f = ctx.createBiquadFilter()
+    f.type = 'bandpass'
+    f.Q.value = 0.8
+    f.frequency.setValueAtTime(6000, t)
+    f.frequency.exponentialRampToValueAtTime(2500, t + 0.9)
+    const g = ctx.createGain()
+    g.gain.setValueAtTime(0.0001, t)
+    g.gain.exponentialRampToValueAtTime(2.5, t + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0005, t + 0.9)
+    src.connect(f).connect(g).connect(this.master)
+    src.start(t)
+    const o = ctx.createOscillator()
+    o.type = 'sawtooth'
+    o.frequency.setValueAtTime(520, t)
+    o.frequency.exponentialRampToValueAtTime(200, t + 0.25)
+    const og = ctx.createGain()
+    og.gain.setValueAtTime(0.0001, t)
+    og.gain.exponentialRampToValueAtTime(0.5, t + 0.02)
+    og.gain.exponentialRampToValueAtTime(0.0005, t + 0.3)
+    o.connect(og).connect(this.master)
+    o.start(t)
+    o.stop(t + 0.3)
+  }
+
   stop() {
     this.timers.forEach(clearInterval)
     this.timers = []

@@ -3,8 +3,11 @@ import type { GameState, GatherResult } from '../types/Game'
 import { loadGame, saveGame, loadHistory, saveHistory } from '../services/persistence/storage'
 import type { HistoryEntry, HistoryKind } from '../types/History'
 import { describeItems, pushHistory } from '../game/engine/History'
+import { ambientAudio } from '../services/audio/AmbientAudio'
+import { XP_CONFIG } from '../game/config/xp.config'
+import { rollLossEvents } from '../game/engine/LossEvents'
 import {
-  addBranchToFire, addLogToFire, applyCardboard, igniteGame, resolveGather, startGather, tickGame,
+  addBranchToFire, addLogToFire, applyCardboard, didBurn, igniteGame, resolveGather, startGather, tickGame, tickItems,
 } from '../game/engine/GameEngine'
 
 interface Store extends GameState {
@@ -24,10 +27,33 @@ interface Store extends GameState {
 
 const log = (h: HistoryEntry[], kind: HistoryKind, text: string, at = Date.now()) => pushHistory(h, at, kind, text)
 
+const xpFields = (n: GameState) => ({ level: n.level, experience: n.experience, energy: n.energy })
+const LV = XP_CONFIG.levelUp
+const levelText = (level: number) =>
+  `Subiste al nivel ${level}: +${LV.branches} ramas, +${LV.logs} troncos, +${LV.cardboard} cartones, +${LV.energyMaxPerLevel} energía máx`
+/** Appends one history entry per level gained between `from` and `to`. */
+const logLevels = (h: HistoryEntry[], from: GameState, to: GameState, at: number) => {
+  for (let l = from.level + 1; l <= to.level; l++) h = log(h, 'action', levelText(l), at)
+  return h
+}
+
 let lastLogBucket = -1
 const initial = loadGame(Date.now())
 
-export const useGameStore = create<Store>((set, get) => ({
+const BURN_TEXT = 'Te quemaste: había demasiado fuego para controlar. Pierdes el ítem y energía'
+
+export const useGameStore = create<Store>((set, get) => {
+  /** Runs a fuel action; logs a burn instead of the normal text when the fire was over the level limit. */
+  const feed = (action: (g: GameState, now: number) => GameState, text: string) => {
+    const g = get()
+    const now = Date.now()
+    const next = action(g, now)
+    if (next === g) return
+    if (didBurn(next)) ambientAudio.playBurn()
+    const entry = didBurn(next) ? log(g.history, 'loss', BURN_TEXT, now) : log(g.history, 'action', text, now)
+    set({ inventory: next.inventory, fire: next.fire, rewards: next.rewards, ...xpFields(next), history: logLevels(entry, g, next, now) })
+  }
+  return {
   ...initial,
   strikes: 0,
   lastGather: null,
@@ -35,43 +61,36 @@ export const useGameStore = create<Store>((set, get) => ({
   gather: () => {
     const g = get()
     const next = startGather(g, Date.now())
-    if (next !== g) set({ gatherEndsAt: next.gatherEndsAt, history: log(g.history, 'gather', 'Saliste a recolectar') })
+    if (next !== g) set({ gatherEndsAt: next.gatherEndsAt, energy: next.energy, history: log(g.history, 'gather', 'Saliste a recolectar') })
   },
   ignite: () => {
     const g = get()
     const next = igniteGame(g, Date.now())
     if (next === g) return
-    set({ inventory: next.inventory, fire: next.fire, strikes: g.strikes + 1, history: log(g.history, 'action', 'Encendiste la fogata') })
+    const at = Date.now()
+    set({ inventory: next.inventory, fire: next.fire, ...xpFields(next), strikes: g.strikes + 1, history: logLevels(log(g.history, 'action', 'Encendiste la fogata', at), g, next, at) })
   },
-  addBranch: () => {
-    const g = get()
-    const next = addBranchToFire(g, Date.now())
-    if (next !== g) set({ inventory: next.inventory, fire: next.fire, rewards: next.rewards, history: log(g.history, 'action', 'Echaste una rama al fuego') })
-  },
-  addLog: () => {
-    const g = get()
-    const next = addLogToFire(g, Date.now())
-    if (next !== g) set({ inventory: next.inventory, fire: next.fire, rewards: next.rewards, history: log(g.history, 'action', 'Echaste un tronco al fuego') })
-  },
-  addCardboard: () => {
-    const g = get()
-    const next = applyCardboard(g, Date.now())
-    if (next !== g) set({ inventory: next.inventory, fire: next.fire, rewards: next.rewards, history: log(g.history, 'action', 'Usaste cartón para avivar el fuego') })
-  },
+  addBranch: () => feed(addBranchToFire, 'Echaste una rama al fuego'),
+  addLog: () => feed(addLogToFire, 'Echaste un tronco al fuego'),
+  addCardboard: () => feed(applyCardboard, 'Usaste cartón para avivar el fuego'),
   tick: () => {
     const g = get()
     const now = Date.now()
     const watching = typeof document === 'undefined' || document.visibilityState === 'visible'
     const ticked = tickGame(g, now, watching)
-    const { game, result } = resolveGather(ticked, now)
+    const gathered = resolveGather(ticked, now)
+    const { result } = gathered
+    const loss = rollLossEvents(gathered.game, now, Math.random, watching)
+    const game = loss.game
     const { fire } = game
     let history = g.history
     // passive-only run tells which items came from just keeping the fire lit; the rest came from watching
-    const passive = tickGame(g, now, false).inventory
+    const passive = tickItems(g, now, false).inventory
     const pB = passive.branches - g.inventory.branches
     const pL = passive.logs - g.inventory.logs
-    const wB = ticked.inventory.branches - passive.branches
-    const wL = ticked.inventory.logs - passive.logs
+    const items = tickItems(g, now, watching).inventory
+    const wB = items.branches - passive.branches
+    const wL = items.logs - passive.logs
     const pText = describeItems(pB, pL)
     const wText = describeItems(wB, wL)
     if (pText) history = log(history, 'passive', `Recompensa por mantener la fogata encendida: ${pText}`, now)
@@ -80,12 +99,18 @@ export const useGameStore = create<Store>((set, get) => ({
       const found = describeItems(result.branches, result.logs)
       history = log(history, 'gather', found ? `Recolectaste: ${found}` : 'Recolectaste: no encontraste nada', now)
     }
+    history = logLevels(history, g, game, now)
+    for (const e of loss.entries) history = log(history, 'loss', e.text, e.at)
     set({
       ...(history !== g.history ? { history } : {}),
       fire,
       inventory: game.inventory,
       rewards: game.rewards,
       gatherEndsAt: game.gatherEndsAt,
+      lastEventAt: game.lastEventAt,
+      energy: game.energy,
+      level: game.level,
+      experience: game.experience,
       ...(result ? { lastGather: { ...result, at: now } } : {}),
     })
     if (fire.isBurning) {
@@ -96,7 +121,8 @@ export const useGameStore = create<Store>((set, get) => ({
       }
     }
   },
-}))
+  }
+})
 
 let savedHistory = useGameStore.getState().history
 useGameStore.subscribe((s) => {

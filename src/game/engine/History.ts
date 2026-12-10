@@ -2,11 +2,12 @@ import type { HistoryEntry, HistoryKind } from '../../types/History'
 
 export const HISTORY_MAX = 50
 
-/** "+1 rama, +2 troncos" (null when nothing). */
-export function describeItems(branches: number, logs: number): string | null {
+/** "+1 rama, +2 troncos" (null when nothing); `plus` false drops the "+". */
+export function describeItems(branches: number, logs: number, plus = true): string | null {
+  const p = plus ? "+" : ""
   const parts = [
-    branches > 0 && `+${branches} ${branches === 1 ? 'rama' : 'ramas'}`,
-    logs > 0 && `+${logs} ${logs === 1 ? 'tronco' : 'troncos'}`,
+    branches > 0 && `${p}${branches} ${branches === 1 ? 'rama' : 'ramas'}`,
+    logs > 0 && `${p}${logs} ${logs === 1 ? 'tronco' : 'troncos'}`,
   ].filter(Boolean)
   return parts.length ? parts.join(', ') : null
 }

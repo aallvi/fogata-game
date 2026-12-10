@@ -365,6 +365,8 @@ export class FireScene {
   private time = 0
   private acc = { flame: 0, core: 0, smoke: 0, spark: 0 }
   private burst = 0
+  /** temporary extra intensity (0..1) when feeding the fire; decays on its own */
+  private flare = 0
 
   static async create(host: HTMLElement): Promise<FireScene> {
     const s = new FireScene()
@@ -496,6 +498,11 @@ export class FireScene {
     this.target = fire
   }
 
+  /** Visible flare-up when fuel is added (`power` 0..1). */
+  feed(power: number) {
+    this.flare = Math.min(1, Math.max(this.flare, power))
+  }
+
   /** Spark burst when striking stones. */
   strike() {
     this.burst = 1
@@ -555,7 +562,8 @@ export class FireScene {
     const burning = !!this.target?.isBurning
     const targetI = burning ? effectiveIntensity(this.target!, Date.now()) : 0
     this.shown = lerp(this.shown, targetI, 1 - Math.exp(-dt * 2.5))
-    const k = this.shown / 100
+    this.flare = Math.max(0, this.flare - dt * 0.35)
+    const k = Math.min(1.25, this.shown / 100 + this.flare * 0.3)
     const lit = this.shown > 0.5
 
     // ---- lighting ----
@@ -599,6 +607,7 @@ export class FireScene {
       this.acc.spark += dt * 90
       this.burst = Math.max(0, this.burst - dt * 3)
     }
+    if (this.flare > 0.05) this.acc.spark += dt * 40 * this.flare
     for (const kind of ['flame', 'core', 'smoke', 'spark'] as const) {
       while (this.acc[kind] >= 1) {
         this.acc[kind]--

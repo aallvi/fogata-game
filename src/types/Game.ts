@@ -16,6 +16,10 @@ export interface GameState {
   rewards: Rewards
   /** timestamp (ms) when the current gathering ends; 0 = not gathering */
   gatherEndsAt: number
+  /** 0..ENERGY_CONFIG.max, spent by actions */
+  energy: number
+  /** timestamp (ms) up to which loss-event rolls have been applied */
+  lastEventAt: number
 }
 
 export interface GatherResult {

@@ -30,6 +30,17 @@ export function updateFire(fire: FireState, now: number): FireState {
   }
 }
 
+/** Max seconds of fuel the player can control at `level`. */
+export function maxFuelSeconds(level: number): number {
+  const v = C.baseMaxFuelSeconds * C.maxFuelGrowthPerLevel ** (Math.max(1, level) - 1)
+  return Math.min(C.maxFuelCapSeconds, v)
+}
+
+/** True when adding `seconds` would exceed the fuel the player can control. */
+export function wouldOverheat(fire: FireState, level: number, seconds: number): boolean {
+  return fire.fuelSeconds + seconds > maxFuelSeconds(level)
+}
+
 export function addFuel(fire: FireState, seconds: number, intensityBoost: number): FireState {
   if (!fire.isBurning) return fire
   return {
@@ -73,10 +84,13 @@ export function boostFireWithCardboard(fire: FireState, now: number): FireState 
 }
 
 /** Deliberately vague remaining-time label: ~70%..150% of the real value. */
-export function fuelHint(fuelSeconds: number): string {
+export function fuelHint(fuelSeconds: number, capSeconds = Infinity): string {
   const m = Math.ceil(fuelSeconds / 60)
   if (m <= 1) return 'menos de 2 min'
-  return `entre ${Math.max(1, Math.round(m * 0.7))} y ${Math.round(m * 1.5)} min`
+  const capM = Math.floor(capSeconds / 60)
+  const hi = Math.min(capM, Math.round(m * 1.5))
+  const lo = Math.min(hi, Math.max(1, Math.round(m * 0.7)))
+  return `entre ${lo} y ${hi} min`
 }
 
 export function formatDuration(totalSeconds: number): string {

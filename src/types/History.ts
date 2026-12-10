@@ -1,4 +1,4 @@
-export type HistoryKind = 'watch' | 'passive' | 'gather' | 'action'
+export type HistoryKind = 'watch' | 'passive' | 'gather' | 'action' | 'loss'
 
 export interface HistoryEntry {
   id: number

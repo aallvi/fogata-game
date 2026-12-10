@@ -1,6 +1,7 @@
 import type { GameState } from '../../types/Game'
 import type { HistoryEntry } from '../../types/History'
 import { createGame, tickGame } from '../../game/engine/GameEngine'
+import { maxEnergy } from '../../game/engine/Experience'
 
 const KEY = 'ember:save:v1'
 
@@ -8,8 +9,8 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 
 export function saveGame(g: GameState): void {
   try {
-    const { level, experience, inventory, fire, rewards, gatherEndsAt } = g
-    localStorage.setItem(KEY, JSON.stringify({ level, experience, inventory, fire, rewards, gatherEndsAt }))
+    const { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy } = g
+    localStorage.setItem(KEY, JSON.stringify({ level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy }))
   } catch {
     // storage full/unavailable: ignore
   }
@@ -25,8 +26,8 @@ export function loadGame(now: number): GameState {
     const inv = d.inventory ?? {}
     const f = d.fire ?? {}
     const g: GameState = {
-      level: num(d.level, fresh.level),
-      experience: num(d.experience, fresh.experience),
+      level: Math.max(1, Math.floor(num(d.level, fresh.level))),
+      experience: Math.max(0, num(d.experience, fresh.experience)),
       inventory: {
         logs: num(inv.logs, fresh.inventory.logs),
         branches: num(inv.branches, fresh.inventory.branches),
@@ -47,7 +48,10 @@ export function loadGame(now: number): GameState {
         watch: { branch: num(d.rewards?.watch?.branch, 0), log: num(d.rewards?.watch?.log, 0) },
       },
       gatherEndsAt: num(d.gatherEndsAt, 0),
+      lastEventAt: num(d.lastEventAt, now),
+      energy: 0,
     }
+    g.energy = Math.min(maxEnergy(g.level), Math.max(0, num(d.energy, maxEnergy(g.level))))
     return tickGame(g, now) // applies offline time
   } catch {
     return fresh

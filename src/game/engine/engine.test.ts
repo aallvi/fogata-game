@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ENERGY_CONFIG } from '../config/energy.config'
 import { addLogToFire, blowOnFire, canIgnite, createGame, igniteGame, resolveGather, startGather, tickGame } from './GameEngine'
 import { FIRE_CONFIG as C, REWARD_CONFIG } from '../config/fire.config'
 
@@ -101,12 +102,12 @@ describe('rewards', () => {
     expect(g.inventory.logs).toBe(3 + 1)
   })
   it('watching grants more than passive alone', () => {
-    const w = lit(start(), 1800, true)
-    const p = lit(start(), 1800, false)
-    expect(w.inventory.branches).toBe(5 + 6 + 1) // 30 min: 6 watch + 1 passive
-    expect(w.inventory.logs).toBe(3 + 2) // 30 min / 15 min
-    expect(p.inventory.branches).toBe(5 + 1)
-    expect(p.inventory.logs).toBe(3)
+    const w = lit(start(), 3600, true)
+    const p = lit(start(), 3600, false)
+    expect(w.inventory.branches).toBe(5 + 2 + 2) // 60 min: 2 watch + 2 passive
+    expect(w.inventory.logs).toBe(3 + 1 + 1) // 1 watch + 1 passive
+    expect(p.inventory.branches).toBe(5 + 2)
+    expect(p.inventory.logs).toBe(3 + 1)
   })
   it('unlit fire accrues nothing', () => {
     const g = tickGame(createGame(T0), T0 + 7_200_000, true)
@@ -134,5 +135,29 @@ describe('gather', () => {
   })
   it('does not consume stones on ignite', () => {
     expect(igniteGame(createGame(T0), T0).inventory.stones).toBe(2)
+  })
+})
+
+describe('energy', () => {
+  const E = ENERGY_CONFIG
+  const lit = (t: number) => igniteGame(createGame(t), t)
+
+  it('gather costs energy and is blocked without it', () => {
+    const g = startGather(createGame(T0), T0)
+    expect(g.energy).toBe(E.max - E.gatherCost)
+    expect(startGather({ ...createGame(T0), energy: E.gatherCost - 0.1 }, T0).gatherEndsAt).toBe(0)
+  })
+
+  it('recharges faster when watching than in background, capped at max', () => {
+    const base = { ...lit(T0), energy: 0 }
+    const dt = 2 * 60 * 1000
+    expect(tickGame(base, T0 + dt, true).energy).toBeCloseTo(0.4)
+    expect(tickGame(base, T0 + dt, false).energy).toBeCloseTo(2 / 30)
+    expect(tickGame({ ...base, energy: E.max - 0.1 }, T0 + dt, true).energy).toBe(E.max)
+  })
+
+  it('drips slowly while the fire is out', () => {
+    const g = { ...createGame(T0), energy: 0 }
+    expect(tickGame(g, T0 + 60 * 60 * 1000).energy).toBeCloseTo(1)
   })
 })

@@ -1,21 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGameStore } from '../store/gameStore'
-import { canIgnite } from '../game/engine/GameEngine'
-import { fuelHint } from '../game/engine/FireSimulation'
+import { canIgnite, isOverheat } from '../game/engine/GameEngine'
+import { fuelHint, maxFuelSeconds } from '../game/engine/FireSimulation'
 import { REWARD_CONFIG } from '../game/config/fire.config'
 import { ambientAudio } from '../services/audio/AmbientAudio'
+import { ENERGY_CONFIG } from '../game/config/energy.config'
 import { gatherPhrase } from '../game/config/gather.config'
 
+const capText = (level: number) => {
+  const m = Math.round(maxFuelSeconds(level) / 60)
+  return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`
+}
+
 export function Inventory() {
-  const [panel, setPanel] = useState<'bag' | 'actions' | null>(null)
+  const [panel, setPanel] = useState<'bag' | 'actions' | 'status' | null>(null)
   const bagRef = useRef<HTMLDivElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
+  const statusRef = useRef<HTMLDivElement>(null)
   const open = panel === "bag"
   useEffect(() => {
     if (!panel) return
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node
-      if (!bagRef.current?.contains(t) && !actionsRef.current?.contains(t)) setPanel(null)
+      if (!bagRef.current?.contains(t) && !actionsRef.current?.contains(t) && !statusRef.current?.contains(t)) setPanel(null)
     }
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
@@ -47,17 +54,32 @@ export function Inventory() {
       ) : (
         notice && <div key={lastGather?.at} className="gather-notice gather-result" role="status">{notice}</div>
       )}
-      <div className="hud">
+      <div className="hud" ref={statusRef}>
         {fire.isBurning ? (
+          <>
+          {panel === 'status' && (
           <div className="status-card">
             <div className="status-head">
               <span className="status-flame">🔥</span>
               <span className="status-title">Fogata encendida</span>
-              <span className="status-pct">{Math.round(fire.intensity)}%</span>
+              <span className="status-cap" title="Combustible máximo que puedes controlar a tu nivel">Tope {capText(state.level)}</span>
             </div>
-            <div className="meter"><i style={{ width: `${Math.max(3, fire.intensity)}%` }} /></div>
-            <div className="status-meta">Combustible · {fuelHint(fire.fuelSeconds)}</div>
+            <div className="status-row">
+              <span className="status-label">Intensidad</span>
+              <div className="meter"><i style={{ width: `${Math.max(3, fire.intensity)}%` }} /></div>
+              <span className="status-val">{Math.round(fire.intensity)}%</span>
+            </div>
+            <div className="status-row">
+              <span className="status-label">Combustible</span>
+              <div className="meter fuel"><i style={{ width: `${Math.min(100, Math.max(3, (fire.fuelSeconds / maxFuelSeconds(state.level)) * 100))}%` }} /></div>
+              <span className="status-val">{fuelHint(fire.fuelSeconds, maxFuelSeconds(state.level)).replace('entre ', '').replace(' y ', '–')}</span>
+            </div>
           </div>
+          )}
+          <button className="bag-btn fire-btn" onClick={() => setPanel(panel === 'status' ? null : 'status')} aria-label="Estado de la fogata" aria-expanded={panel === 'status'}>
+            <span className="status-flame">🔥</span>
+          </button>
+          </>
         ) : (
           <button className="btn-ignite" onClick={ignite} disabled={!canIgnite(state)}>
             Encender fogata
@@ -69,19 +91,23 @@ export function Inventory() {
           <div className="bag-panel">
             <h3>Inventario</h3>
             {([
-              ['🌿 Ramas', inventory.branches, addBranch],
-              ['🪵 Troncos', inventory.logs, addLog],
-              ['📦 Cartón', inventory.cardboard, addCardboard],
-            ] as const).map(([label, qty, use]) => (
-              <button
-                key={label}
-                className={`bag-row${qty > 0 ? ' has' : ''}`}
-                disabled={!fire.isBurning || qty < 1}
-                onClick={use}
-              >
-                <span>{label}</span><b>{qty}</b>
-              </button>
-            ))}
+              ['🌿 Ramas', inventory.branches, addBranch, 'branches'],
+              ['🪵 Troncos', inventory.logs, addLog, 'logs'],
+              ['📦 Cartón', inventory.cardboard, addCardboard, 'cardboard'],
+            ] as const).map(([label, qty, use, item]) => {
+              const danger = isOverheat(state, item)
+              return (
+                <button
+                  key={label}
+                  className={`bag-row${qty > 0 ? ' has' : ''}${danger ? ' danger' : ''}`}
+                  disabled={!fire.isBurning || qty < 1}
+                  onClick={use}
+                  title={danger ? 'Demasiado fuego: te quemarías' : undefined}
+                >
+                  <span>{label}</span><b>{qty}</b>
+                </button>
+              )
+            })}
           </div>
         )}
         <button className="bag-btn" onClick={() => setPanel(open ? null : "bag")} aria-label="Inventario" aria-expanded={open}>
@@ -99,14 +125,14 @@ export function Inventory() {
             <h3>Acciones</h3>
             <button
               className="gather-btn"
-              disabled={gatherEndsAt > 0}
+              disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.gatherCost}
               onClick={() => { gather(); setPanel(null) }}
             >
-              Recolectar
+              {state.energy < ENERGY_CONFIG.gatherCost ? 'Sin energía' : `Recolectar · ${ENERGY_CONFIG.gatherCost} ⚡`}
             </button>
           </div>
         )}
-        <button className="bag-btn" onClick={() => setPanel(panel === "actions" ? null : "actions")} aria-label="Acciones" aria-expanded={panel === "actions"}>
+        <button className="bag-btn" disabled={gatherEndsAt > 0} onClick={() => setPanel(panel === "actions" ? null : "actions")} aria-label="Acciones" aria-expanded={panel === "actions"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="8.5" />
             <path d="M15.5 8.5l-2 5-5 2 2-5z" />

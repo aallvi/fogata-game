@@ -9,7 +9,7 @@ export function History() {
   const [seen, setSeen] = useState(history[0]?.id ?? 0)
   const ref = useRef<HTMLDivElement>(null)
   const newest = history[0]?.id ?? 0
-  const unread = !open && history.some((e) => e.id > seen && (e.kind === 'watch' || e.kind === 'passive'))
+  const unread = !open && history.some((e) => e.id > seen && (e.kind === 'watch' || e.kind === 'passive' || e.kind === 'loss'))
 
   useEffect(() => {
     if (!open) return

@@ -1,6 +1,10 @@
+import type { FireState } from '../../types/Fire'
 import type { GameState, GatherResult, Rewards } from '../../types/Game'
 import { INITIAL_INVENTORY, FIRE_CONFIG as C, REWARD_CONFIG as R } from '../config/fire.config'
-import { addFuel, blowFire, createFire, igniteFire, updateFire, boostFireWithCardboard } from './FireSimulation'
+import { ENERGY_CONFIG as ENERGY } from '../config/energy.config'
+import { XP_CONFIG as XP } from '../config/xp.config'
+import { addExperience, maxEnergy } from './Experience'
+import { addFuel, blowFire, createFire, igniteFire, updateFire, boostFireWithCardboard, wouldOverheat } from './FireSimulation'
 
 const rollFuel = ([min, max]: readonly [number, number], rng: () => number) => min + rng() * (max - min)
 
@@ -14,6 +18,8 @@ export function createGame(now: number): GameState {
     fire: createFire(now),
     rewards: createRewards(),
     gatherEndsAt: 0,
+    energy: maxEnergy(1),
+    lastEventAt: now,
   }
 }
 
@@ -29,9 +35,19 @@ function accrue(acc: number, seconds: number, every: number): [number, number] {
  * `watching`: the player had the screen visible (earns watch rewards on top of passive ones).
  */
 export function tickGame(g: GameState, now: number, watching = false): GameState {
+  const t = tickItems(g, now, watching)
+  const lit = t.fire.totalBurnSeconds - g.fire.totalBurnSeconds
+  return addExperience(t, (lit / 60) * (watching ? XP.watchPerMin : XP.passivePerMin))
+}
+
+/** Like `tickGame` but without xp (so item rewards can be told apart from level-up rewards). */
+export function tickItems(g: GameState, now: number, watching = false): GameState {
   const fire = updateFire(g.fire, now)
   const lit = fire.totalBurnSeconds - g.fire.totalBurnSeconds
-  if (lit <= 0) return { ...g, fire }
+  const unlit = Math.max(0, (now - g.fire.lastUpdated) / 1000 - lit)
+  const perMin = watching ? ENERGY.activePerMin : ENERGY.backgroundPerMin
+  const energy = Math.min(maxEnergy(g.level), g.energy + (lit * perMin + unlit * ENERGY.idlePerMin) / 60)
+  if (lit <= 0) return { ...g, fire, energy }
   const { passive, watch } = g.rewards
   const [pb, pbN] = accrue(passive.branch, lit, R.passiveBranchEvery)
   const [pl, plN] = accrue(passive.log, lit, R.passiveLogEvery)
@@ -40,6 +56,7 @@ export function tickGame(g: GameState, now: number, watching = false): GameState
   return {
     ...g,
     fire,
+    energy,
     inventory: {
       ...g.inventory,
       branches: g.inventory.branches + pbN + wbN,
@@ -51,8 +68,8 @@ export function tickGame(g: GameState, now: number, watching = false): GameState
 
 /** Starts a gathering run. Returns the same object if one is already in progress. */
 export function startGather(g: GameState, now: number): GameState {
-  if (g.gatherEndsAt > 0) return g
-  return { ...g, gatherEndsAt: now + R.gatherSeconds * 1000 }
+  if (g.gatherEndsAt > 0 || g.energy < ENERGY.gatherCost) return g
+  return { ...g, energy: g.energy - ENERGY.gatherCost, gatherEndsAt: now + R.gatherSeconds * 1000 }
 }
 
 /** Resolves a finished gathering run; `result` is null while not finished / not gathering. */
@@ -67,7 +84,7 @@ export function resolveGather(
     logs: rng() < R.gatherLogChance ? 1 : 0,
   }
   return {
-    game: {
+    game: addExperience({
       ...g,
       gatherEndsAt: 0,
       inventory: {
@@ -75,7 +92,7 @@ export function resolveGather(
         branches: g.inventory.branches + result.branches,
         logs: g.inventory.logs + result.logs,
       },
-    },
+    }, XP.gather),
     result,
   }
 }
@@ -91,31 +108,46 @@ export function canIgnite(g: GameState): boolean {
 /** Returns the same object when the action is not possible. */
 export function igniteGame(g: GameState, now: number): GameState {
   if (!canIgnite(g)) return g
-  return {
+  return addExperience({
     ...g,
     inventory: { ...g.inventory, branches: g.inventory.branches - C.branchesToIgnite },
     fire: igniteFire(g.fire, now),
-  }
+  }, XP.ignite)
 }
+
+/** Item is spent, no fuel/xp gained, player loses energy. */
+const burned = new WeakSet<GameState>()
+const burnPlayer = (t: GameState, fire: FireState = t.fire): GameState => {
+  const n = { ...t, fire, energy: Math.max(0, t.energy - C.burnEnergyCost) }
+  burned.add(n)
+  return n
+}
+
+/** True when the fire is too big to safely add this item (worst-case fuel roll). */
+export function isOverheat(g: GameState, item: 'branches' | 'logs' | 'cardboard'): boolean {
+  const seconds = item === 'branches' ? C.branchFuelRange[1] : item === 'logs' ? C.logFuelRange[1] : C.cardboardFuelSeconds
+  return g.fire.isBurning && wouldOverheat(g.fire, g.level, seconds)
+}
+
+/** True when `after` is the result of an action that burned the player. */
+export const didBurn = (after: GameState): boolean => burned.has(after)
 
 export function addBranchToFire(g: GameState, now: number, rng: () => number = Math.random): GameState {
   if (!g.fire.isBurning || g.inventory.branches < 1) return g
   const t = tickGame(g, now, true)
-  return {
-    ...t,
-    inventory: { ...t.inventory, branches: t.inventory.branches - 1 },
-    fire: addFuel(t.fire, rollFuel(C.branchFuelRange, rng), C.branchIntensity),
-  }
+  const seconds = rollFuel(C.branchFuelRange, rng)
+  const spent = { ...t, inventory: { ...t.inventory, branches: t.inventory.branches - 1 } }
+  if (wouldOverheat(t.fire, t.level, seconds)) return burnPlayer(spent, addFuel(t.fire, 0, C.branchIntensity))
+  return addExperience({ ...spent, fire: addFuel(t.fire, seconds, C.branchIntensity) }, XP.branch)
 }
 
 export function addLogToFire(g: GameState, now: number, rng: () => number = Math.random): GameState {
   if (!g.fire.isBurning || g.inventory.logs < 1) return g
   const t = tickGame(g, now, true)
-  return {
-    ...t,
-    inventory: { ...t.inventory, logs: t.inventory.logs - 1 },
-    fire: addFuel(t.fire, rollFuel(C.logFuelRange, rng), C.logIntensity),
-  }
+  const seconds = rollFuel(C.logFuelRange, rng)
+  const spent = { ...t, inventory: { ...t.inventory, logs: t.inventory.logs - 1 } }
+  if (wouldOverheat(t.fire, t.level, seconds)) return burnPlayer(spent, addFuel(t.fire, 0, C.logIntensity))
+  return addExperience({ ...spent, fire: addFuel(t.fire, seconds, C.logIntensity) }, XP.log)
 }
 
 export function blowOnFire(g: GameState, now: number): GameState {
@@ -126,9 +158,7 @@ export function blowOnFire(g: GameState, now: number): GameState {
 export function applyCardboard(g: GameState, now: number): GameState {
   if (!g.fire.isBurning || g.inventory.cardboard < 1) return g
   const t = tickGame(g, now, true)
-  return {
-    ...t,
-    inventory: { ...t.inventory, cardboard: t.inventory.cardboard - 1 },
-    fire: boostFireWithCardboard(t.fire, now),
-  }
+  const spent = { ...t, inventory: { ...t.inventory, cardboard: t.inventory.cardboard - 1 } }
+  if (wouldOverheat(t.fire, t.level, C.cardboardFuelSeconds)) return burnPlayer(spent, { ...t.fire, boostUntil: now + C.cardboardBoostMs })
+  return addExperience({ ...spent, fire: boostFireWithCardboard(t.fire, now) }, XP.cardboard)
 }
