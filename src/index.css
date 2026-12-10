@@ -104,3 +104,8 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .energy .meter { flex: 1; height: 5px; }
 .energy .meter i { background: linear-gradient(90deg, #8a7a4a, #f0e2b8); box-shadow: none; transition: width .5s linear; }
 .energy b { font-size: 12px; min-width: 24px; text-align: right; font-weight: 600; }
+
+.scene-picker { display: flex; gap: 6px; margin: 4px 0 8px; }
+.scene-opt { flex: 1; padding: 6px 4px; border-radius: 6px; border: 1px solid rgba(190,170,120,.28); background: rgba(190,170,120,.06); color: #d8c89a; font: inherit; font-size: 12px; cursor: pointer; }
+.scene-opt.on { background: rgba(217,98,43,.35); border-color: #d9622b; color: #fff; }
+.zoom-range { flex: 1; margin-left: 12px; accent-color: #d9622b; }

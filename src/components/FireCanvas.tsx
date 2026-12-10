@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { FireScene } from '../game/renderer/FireScene'
 import { useGameStore } from '../store/gameStore'
+import { useViewStore } from '../store/viewStore'
 
 export function FireCanvas() {
   const host = useRef<HTMLDivElement>(null)
@@ -9,12 +10,18 @@ export function FireCanvas() {
     const el = host.current!
     let scene: FireScene | null = null
     let unsub: (() => void) | null = null
+    let unsubView: (() => void) | null = null
     let cancelled = false
 
-    FireScene.create(el).then((s) => {
+    FireScene.create(el, useViewStore.getState().scene, useViewStore.getState().zoom).then((s) => {
       if (cancelled) return s.destroy()
       scene = s
       s.setFire(useGameStore.getState().fire)
+      s.onZoomGesture = (z) => useViewStore.getState().setZoom(z)
+      unsubView = useViewStore.subscribe((st) => {
+        s.setScene(st.scene)
+        s.setZoom(st.zoom)
+      })
       unsub = useGameStore.subscribe((st, prev) => {
         s.setFire(st.fire)
         if (st.strikes !== prev.strikes) s.strike()
@@ -27,6 +34,7 @@ export function FireCanvas() {
     return () => {
       cancelled = true
       unsub?.()
+      unsubView?.()
       scene?.destroy()
     }
   }, [])
