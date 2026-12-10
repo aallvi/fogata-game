@@ -33,8 +33,8 @@ export const REWARD_CONFIG = {
   watchBranchEvery: 30 * 60,
   watchLogEvery: 60 * 60,
   gatherSeconds: 12,
-  gatherBranchChance: 0.35,
-  gatherLogChance: 0.15,
+  gatherBranchChance: 0.40,
+  gatherLogChance: 0.20,
 } as const
 
 export const INITIAL_INVENTORY = { logs: 3, branches: 6, stones: 2, cardboard: 2 } as const

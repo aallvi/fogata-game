@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ENERGY_CONFIG } from '../config/energy.config'
+import { MEDITATION_PHRASES, MEDITATION_PHRASE_SECONDS, meditationPhrase } from '../config/meditation.config'
 import { addLogToFire, blowOnFire, canIgnite, createGame, igniteGame, resolveGather, startGather, tickGame } from './GameEngine'
 import { FIRE_CONFIG as C, REWARD_CONFIG } from '../config/fire.config'
 
@@ -138,6 +139,17 @@ describe('gather', () => {
   })
 })
 
+describe('meditation phrases', () => {
+  it('has 50 phrases, changes every step, never repeats back to back', () => {
+    expect(MEDITATION_PHRASES.length).toBe(50)
+    const step = MEDITATION_PHRASE_SECONDS * 1000
+    expect(meditationPhrase(T0, T0)).toBe(meditationPhrase(T0, T0 + step - 1))
+    for (let i = 0; i < 100; i++) {
+      expect(meditationPhrase(T0, T0 + i * step)).not.toBe(meditationPhrase(T0, T0 + (i + 1) * step))
+    }
+  })
+})
+
 describe('energy', () => {
   const E = ENERGY_CONFIG
   const lit = (t: number) => igniteGame(createGame(t), t)
@@ -159,5 +171,13 @@ describe('energy', () => {
   it('drips slowly while the fire is out', () => {
     const g = { ...createGame(T0), energy: 0 }
     expect(tickGame(g, T0 + 60 * 60 * 1000).energy).toBeCloseTo(1)
+  })
+
+  it('meditation gives 1/min with fire lit, 0.5/min with fire out', () => {
+    const dt = 60 * 1000
+    const out = { ...createGame(T0), energy: 0, meditatingSince: T0 }
+    expect(tickGame(out, T0 + dt).energy).toBeCloseTo(E.meditateUnlitPerMin)
+    const on = { ...lit(T0), energy: 0, meditatingSince: T0 }
+    expect(tickGame(on, T0 + dt).energy).toBeCloseTo(E.meditatePerMin)
   })
 })

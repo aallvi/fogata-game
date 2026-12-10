@@ -33,7 +33,7 @@ export function Inventory() {
     if (r && (r.branches > 0 || r.logs > 0)) ambientAudio.playReward()
   }, [lastGatherAt])
   const state = useGameStore()
-  const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, gatherEndsAt, lastGather } = state
+  const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, meditate, gatherEndsAt, lastGather } = state
   // `fire.lastUpdated` advances on every store tick, so it doubles as a pure "now"
   const now = fire.lastUpdated
   const gatherMs = REWARD_CONFIG.gatherSeconds * 1000
@@ -129,6 +129,13 @@ export function Inventory() {
               onClick={() => { gather(); setPanel(null) }}
             >
               {state.energy < ENERGY_CONFIG.gatherCost ? 'Sin energía' : `Recolectar · ${ENERGY_CONFIG.gatherCost} ⚡`}
+            </button>
+            <button
+              className="gather-btn"
+              disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.meditateCost}
+              onClick={() => { meditate(); setPanel(null) }}
+            >
+              {state.energy < ENERGY_CONFIG.meditateCost ? 'Sin energía' : `Meditar · ${ENERGY_CONFIG.meditateCost} ⚡`}
             </button>
           </div>
         )}

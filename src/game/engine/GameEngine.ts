@@ -1,5 +1,5 @@
 import type { FireState } from '../../types/Fire'
-import type { GameState, GatherResult, Rewards } from '../../types/Game'
+import type { GameState, GatherResult, MeditationResult, Rewards } from '../../types/Game'
 import { INITIAL_INVENTORY, FIRE_CONFIG as C, REWARD_CONFIG as R } from '../config/fire.config'
 import { ENERGY_CONFIG as ENERGY } from '../config/energy.config'
 import { XP_CONFIG as XP } from '../config/xp.config'
@@ -20,6 +20,8 @@ export function createGame(now: number): GameState {
     gatherEndsAt: 0,
     energy: maxEnergy(1),
     lastEventAt: now,
+    meditatingSince: 0,
+    meditationStartEnergy: 0,
   }
 }
 
@@ -46,7 +48,10 @@ export function tickItems(g: GameState, now: number, watching = false): GameStat
   const lit = fire.totalBurnSeconds - g.fire.totalBurnSeconds
   const unlit = Math.max(0, (now - g.fire.lastUpdated) / 1000 - lit)
   const perMin = watching ? ENERGY.activePerMin : ENERGY.backgroundPerMin
-  const energy = Math.min(maxEnergy(g.level), g.energy + (lit * perMin + unlit * ENERGY.idlePerMin) / 60)
+  const regen = g.meditatingSince > 0
+    ? (lit * ENERGY.meditatePerMin + unlit * ENERGY.meditateUnlitPerMin) / 60
+    : (lit * perMin + unlit * ENERGY.idlePerMin) / 60
+  const energy = Math.min(maxEnergy(g.level), g.energy + regen)
   if (lit <= 0) return { ...g, fire, energy }
   const { passive, watch } = g.rewards
   const [pb, pbN] = accrue(passive.branch, lit, R.passiveBranchEvery)
@@ -70,6 +75,23 @@ export function tickItems(g: GameState, now: number, watching = false): GameStat
 export function startGather(g: GameState, now: number): GameState {
   if (g.gatherEndsAt > 0 || g.energy < ENERGY.gatherCost) return g
   return { ...g, energy: g.energy - ENERGY.gatherCost, gatherEndsAt: now + R.gatherSeconds * 1000 }
+}
+
+/** Starts meditating (costs energy). Returns the same object if not possible. */
+export function startMeditate(g: GameState, now: number): GameState {
+  if (g.meditatingSince > 0 || g.gatherEndsAt > 0 || g.energy < ENERGY.meditateCost) return g
+  const energy = g.energy - ENERGY.meditateCost
+  return { ...g, energy, meditatingSince: now, meditationStartEnergy: energy }
+}
+
+/** Ends meditation; `result` is null when not meditating. */
+export function endMeditate(g: GameState, now: number): { game: GameState; result: MeditationResult | null } {
+  if (g.meditatingSince <= 0) return { game: g, result: null }
+  const t = tickGame(g, now, true)
+  return {
+    game: { ...t, meditatingSince: 0, meditationStartEnergy: 0 },
+    result: { seconds: Math.max(0, Math.round((now - g.meditatingSince) / 1000)), gained: Math.max(0, t.energy - g.meditationStartEnergy) },
+  }
 }
 
 /** Resolves a finished gathering run; `result` is null while not finished / not gathering. */

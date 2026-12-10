@@ -5,6 +5,7 @@ import { Settings } from './components/Settings'
 import { History } from './components/History'
 import { EnergyBar } from './components/EnergyBar'
 import { XpBar } from './components/XpBar'
+import { Meditation } from './components/Meditation'
 import { useGameStore } from './store/gameStore'
 
 export default function App() {
@@ -13,14 +14,21 @@ export default function App() {
     return () => clearInterval(id)
   }, [])
 
+  const meditating = useGameStore((s) => s.meditatingSince > 0)
+
   return (
     <div className="app">
       <FireCanvas />
-      <Inventory />
-      <EnergyBar />
-      <XpBar />
-      <Settings />
-      <History />
+      {!meditating && (
+        <>
+          <Inventory />
+          <EnergyBar />
+          <XpBar />
+          <Settings />
+          <History />
+        </>
+      )}
+      <Meditation />
     </div>
   )
 }

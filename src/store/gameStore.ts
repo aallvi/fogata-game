@@ -1,13 +1,14 @@
 import { create } from 'zustand'
-import type { GameState, GatherResult } from '../types/Game'
+import type { GameState, GatherResult, MeditationResult } from '../types/Game'
 import { loadGame, saveGame, loadHistory, saveHistory } from '../services/persistence/storage'
 import type { HistoryEntry, HistoryKind } from '../types/History'
 import { describeItems, pushHistory } from '../game/engine/History'
 import { ambientAudio } from '../services/audio/AmbientAudio'
 import { XP_CONFIG } from '../game/config/xp.config'
+import { maxEnergy } from '../game/engine/Experience'
 import { rollLossEvents } from '../game/engine/LossEvents'
 import {
-  addBranchToFire, addLogToFire, applyCardboard, didBurn, igniteGame, resolveGather, startGather, tickGame, tickItems,
+  addBranchToFire, addLogToFire, applyCardboard, didBurn, igniteGame, resolveGather, startGather, startMeditate, endMeditate, tickGame, tickItems,
 } from '../game/engine/GameEngine'
 
 interface Store extends GameState {
@@ -17,6 +18,10 @@ interface Store extends GameState {
   lastGather: (GatherResult & { at: number }) | null
   /** action/reward log, newest first (persisted) */
   history: HistoryEntry[]
+  /** last finished meditation (ephemeral, for the UI notice) */
+  lastMeditation: (MeditationResult & { at: number }) | null
+  meditate: () => void
+  endMeditation: () => void
   gather: () => void
   ignite: () => void
   addBranch: () => void
@@ -36,6 +41,9 @@ const logLevels = (h: HistoryEntry[], from: GameState, to: GameState, at: number
   for (let l = from.level + 1; l <= to.level; l++) h = log(h, 'action', levelText(l), at)
   return h
 }
+
+export const fmtDuration = (s: number) => (s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`)
+export const fmtEnergy = (e: number) => (Math.round(e * 10) / 10).toString()
 
 let lastLogBucket = -1
 const initial = loadGame(Date.now())
@@ -57,6 +65,24 @@ export const useGameStore = create<Store>((set, get) => {
   ...initial,
   strikes: 0,
   lastGather: null,
+  lastMeditation: null,
+  meditate: () => {
+    const g = get()
+    const next = startMeditate(g, Date.now())
+    if (next !== g) set({ energy: next.energy, meditatingSince: next.meditatingSince, meditationStartEnergy: next.meditationStartEnergy, history: log(g.history, 'action', 'Empezaste a meditar') })
+  },
+  endMeditation: () => {
+    const g = get()
+    const now = Date.now()
+    const { game, result } = endMeditate(g, now)
+    if (!result) return
+    set({
+      fire: game.fire, inventory: game.inventory, rewards: game.rewards, energy: game.energy,
+      level: game.level, experience: game.experience, meditatingSince: 0, meditationStartEnergy: 0,
+      lastMeditation: { ...result, at: now },
+      history: log(g.history, 'action', `Meditaste ${fmtDuration(result.seconds)} y ganaste ${fmtEnergy(result.gained)} ⚡`, now),
+    })
+  },
   history: loadHistory(),
   gather: () => {
     const g = get()
@@ -133,3 +159,9 @@ useGameStore.subscribe((s) => {
   }
 })
 window.addEventListener('pagehide', () => saveGame(useGameStore.getState()))
+
+if (import.meta.env.DEV) {
+  // dev helper: run `__fillEnergy()` in the browser console
+  ;(window as unknown as Record<string, unknown>).__fillEnergy = () =>
+    useGameStore.setState((s) => ({ energy: maxEnergy(s.level) }))
+}

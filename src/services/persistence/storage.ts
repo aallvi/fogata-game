@@ -50,6 +50,8 @@ export function loadGame(now: number): GameState {
       gatherEndsAt: num(d.gatherEndsAt, 0),
       lastEventAt: num(d.lastEventAt, now),
       energy: 0,
+      meditatingSince: 0,
+      meditationStartEnergy: 0,
     }
     g.energy = Math.min(maxEnergy(g.level), Math.max(0, num(d.energy, maxEnergy(g.level))))
     return tickGame(g, now) // applies offline time
