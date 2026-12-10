@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/fogata-game/sw.js', { scope: '/fogata-game/' })})}
