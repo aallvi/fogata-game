@@ -390,6 +390,17 @@ export class FireScene {
     log(back, 340, 0.2, 0.92)
     log(back, 235, 0.18, 0.95, 0.85)
     log(back, 305, 0.18, 0.95, 0.85)
+
+    // inside the teepee: a log lying across the base + kindling leaning to the apex (behind the flame)
+    drawLog(back, cx - u * 0.72, gy + u * 0.04, cx + u * 0.6, gy - u * 0.04, u * 0.2, kit, { char: 0.7 })
+    drawLog(back, cx + u * 0.55, gy + u * 0.12, cx - u * 0.35, gy - u * 0.02, u * 0.15, kit, { char: 0.6 })
+    for (const deg of [195, 230, 260, 285, 315, 345]) {
+      const a = (deg * Math.PI) / 180
+      const fx = cx + Math.cos(a) * u * 0.42
+      const fy = gy + u * 0.08 + Math.sin(a) * u * 0.1
+      const reach = rand(0.6, 0.85)
+      drawLog(back, fx, fy, fx + (apex.x - fx) * reach + rand(-u * 0.06, u * 0.06), fy + (apex.y - fy) * reach, u * rand(0.06, 0.09), kit, { char: 0.6, cut: false })
+    }
     log(front, 160, 0.24, 0.8)
     log(front, 20, 0.24, 0.8)
     log(front, 128, 0.16, 0.42, 0.95)
