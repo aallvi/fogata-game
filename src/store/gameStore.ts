@@ -4,7 +4,6 @@ import { loadGame, saveGame, loadHistory, saveHistory } from '../services/persis
 import type { HistoryEntry, HistoryKind } from '../types/History'
 import { describeItems, pushHistory } from '../game/engine/History'
 import { ambientAudio } from '../services/audio/AmbientAudio'
-import { ENERGY_CONFIG } from '../game/config/energy.config'
 import { XP_CONFIG } from '../game/config/xp.config'
 import { maxEnergy } from '../game/engine/Experience'
 import { rollLossEvents } from '../game/engine/LossEvents'
@@ -63,12 +62,9 @@ const fmtMin = (sec: number) => `${Math.max(1, Math.round(sec / 60))}`
 const contemplationFloats = (r: ContemplationResult): FloatText[] => {
   const out: FloatText[] = []
   const gained = Number(fmtContemplated(r.gained))
+  if (gained > 0) out.push(mk(`+${String(gained).replace('.', ',')} energía`, 'gain'))
   if (r.xp > 0) out.push(mk(`+${r.xp} exp`, 'exp'))
   if (gained <= 0 && r.xp <= 0) out.push(mk('Sin recompensas', 'neutral'))
-  // net energy: gained during contemplation minus the cost paid at the start
-  const net = Math.round((gained - ENERGY_CONFIG.contemplateCost) * 10) / 10
-  const txt = `${net > 0 ? '+' : ''}${String(net).replace('.', ',')} energía`
-  if (net !== 0) out.push(mk(txt, net > 0 ? 'gain' : 'loss'))
   return out
 }
 
@@ -86,7 +82,7 @@ export const useGameStore = create<Store>((set, get) => {
     const base = tickGame(g, now, true)
     const floats: FloatText[] = []
     if (didBurn(next)) {
-      floats.push(mk(`-${fmtEnergy(base.energy - next.energy)} energía`, 'loss'), mk(`-1 ${itemName}`, 'loss'))
+      floats.push(mk(`-1 ${itemName}`, 'loss'))
     } else {
       const dI = Math.round(next.fire.intensity - base.fire.intensity)
       const dF = next.fire.fuelSeconds - base.fire.fuelSeconds
@@ -114,6 +110,7 @@ export const useGameStore = create<Store>((set, get) => {
     const now = Date.now()
     const { game, result } = endContemplate(g, now)
     if (!result) return
+    if (fmtContemplated(result.gained) !== '0' || result.xp > 0) ambientAudio.playReward()
     set({
       fire: game.fire, inventory: game.inventory, rewards: game.rewards, energy: game.energy,
       level: game.level, experience: game.experience, contemplatingSince: 0, contemplationStartEnergy: 0, contemplationXp: 0, contemplationXpAcc: 0,
@@ -174,7 +171,14 @@ export const useGameStore = create<Store>((set, get) => {
       if (result.branches > 0) gatherFloats.push(mk(`+${result.branches} rama`, 'gain'))
       if (result.logs > 0) gatherFloats.push(mk(`+${result.logs} tronco`, 'gain'))
       if (result.branches <= 0 && result.logs <= 0) gatherFloats.push(mk('Sin recompensas', 'neutral'))
-      gatherFloats.push(mk(`-${ENERGY_CONFIG.gatherCost} energía`, 'loss'))
+    }
+    // live gains while contemplating: energy in 0.5 steps and bonus xp
+    if (g.contemplatingSince > 0) {
+      const step = (s: GameState) => Number(fmtContemplated(s.energy - s.contemplationStartEnergy))
+      const dE = Math.round((step(game) - step(g)) * 10) / 10
+      const dXp = (game.contemplationXp ?? 0) - (g.contemplationXp ?? 0)
+      if (dE > 0) gatherFloats.push(mk(`+${String(dE).replace('.', ',')} energía`, 'gain'))
+      if (dXp > 0) gatherFloats.push(mk(`+${dXp} exp`, 'exp'))
     }
     set({
       ...(gatherFloats.length ? { floats: [...get().floats, ...gatherFloats] } : {}),

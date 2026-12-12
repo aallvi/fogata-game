@@ -126,14 +126,14 @@ export function Inventory() {
               disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.gatherCost}
               onClick={() => { gather(); setPanel(null) }}
             >
-              {state.energy < ENERGY_CONFIG.gatherCost ? 'Sin energía' : `Recolectar · ${ENERGY_CONFIG.gatherCost} ⚡`}
+              {state.energy < ENERGY_CONFIG.gatherCost ? 'Descansa un momento…' : 'Recolectar'}
             </button>
             <button
               className="gather-btn"
               disabled={gatherEndsAt > 0 || state.energy < ENERGY_CONFIG.contemplateCost}
               onClick={() => { contemplate(); setPanel(null) }}
             >
-              {state.energy < ENERGY_CONFIG.contemplateCost ? 'Sin energía' : `Contemplar · ${ENERGY_CONFIG.contemplateCost} ⚡`}
+              {state.energy < ENERGY_CONFIG.contemplateCost ? 'Descansa un momento…' : 'Contemplar'}
             </button>
           </div>
         )}

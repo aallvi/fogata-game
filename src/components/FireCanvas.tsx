@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { FireScene } from '../game/renderer/FireScene'
 import { useGameStore } from '../store/gameStore'
+import { installDevTools } from '../game/renderer/devTools'
 import { useViewStore } from '../store/viewStore'
 
 export function FireCanvas() {
@@ -11,15 +12,18 @@ export function FireCanvas() {
     let scene: FireScene | null = null
     let unsub: (() => void) | null = null
     let unsubView: (() => void) | null = null
+    let unDev: (() => void) | null = null
     let cancelled = false
 
-    FireScene.create(el, useViewStore.getState().scene, useViewStore.getState().zoom).then((s) => {
+    FireScene.create(el, useViewStore.getState().scene, useViewStore.getState().zoom, useViewStore.getState().view).then((s) => {
       if (cancelled) return s.destroy()
       scene = s
       s.setFire(useGameStore.getState().fire)
+      unDev = installDevTools(s)
       s.onZoomGesture = (z) => useViewStore.getState().setZoom(z)
       unsubView = useViewStore.subscribe((st) => {
         s.setScene(st.scene)
+        s.setView(st.view)
         s.setZoom(st.zoom)
       })
       unsub = useGameStore.subscribe((st, prev) => {
@@ -35,6 +39,7 @@ export function FireCanvas() {
       cancelled = true
       unsub?.()
       unsubView?.()
+      unDev?.()
       scene?.destroy()
     }
   }, [])

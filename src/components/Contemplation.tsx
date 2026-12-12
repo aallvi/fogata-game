@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { useGameStore, fmtDuration, fmtContemplated } from '../store/gameStore'
-import { contemplationPhrase, CONTEMPLATION_PHRASE_SECONDS } from '../game/config/contemplation.config'
+import { Breathing } from './Breathing'
+import { BREATH_PATTERNS, contemplationPhrase, CONTEMPLATION_PHRASE_SECONDS } from '../game/config/contemplation.config'
 
 export function Contemplation() {
   const since = useGameStore((s) => s.contemplatingSince)
@@ -8,19 +10,31 @@ export function Contemplation() {
   const xp = useGameStore((s) => s.contemplationXp)
   const now = useGameStore((s) => s.fire.lastUpdated)
   const end = useGameStore((s) => s.endContemplation)
+  const [breath, setBreath] = useState('')
   if (since > 0) {
     const secs = Math.max(0, Math.floor((now - since) / 1000))
     const phrase = contemplationPhrase(since, now)
     return (
       <>
-        <div className="contemplating-text" role="status">
-          contemplando el fuego
-          <small style={{marginTop:20}} >{fmtDuration(secs)} · +{fmtContemplated(energy - startEnergy)} ⚡{xp > 0 ? ` · +${xp} exp` : ''}</small>
+        {!breath && (
+          <div className="contemplating-text" role="status">
+            contemplando el fuego
+            <small style={{marginTop:20}} >{fmtDuration(secs)} · +{fmtContemplated(energy - startEnergy)} ⚡{xp > 0 ? ` · +${xp} exp` : ''}</small>
+          </div>
+        )}
+        {breath && <Breathing patternId={breath} />}
+        <div className="breath-picker">
+          <button className={breath ? '' : 'on'} onClick={() => setBreath('')}>Libre</button>
+          {BREATH_PATTERNS.map((p) => (
+            <button key={p.id} className={breath === p.id ? 'on' : ''} onClick={() => setBreath(p.id)}>{p.name}</button>
+          ))}
         </div>
-        <div className="contemplation-phrase" aria-live="polite">
-          <span key={phrase} style={{ animationDuration: `${CONTEMPLATION_PHRASE_SECONDS}s` }}>{phrase}</span>
-        </div>
-        <button className="contemplate-close" onClick={end} aria-label="Terminar contemplación">✕</button>
+        {!breath && (
+          <div className="contemplation-phrase" aria-live="polite">
+            <span key={phrase} style={{ animationDuration: `${CONTEMPLATION_PHRASE_SECONDS}s` }}>{phrase}</span>
+          </div>
+        )}
+        <button className="contemplate-close" onClick={() => { setBreath(''); end() }} aria-label="Terminar contemplación">✕</button>
       </>
     )
   }

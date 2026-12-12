@@ -90,9 +90,10 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .switch.on { background: #d9622b; }
 .switch.on::after { transform: translateX(16px); }
 .settings-panel .timer + .timer { margin-top: 6px; }
-.energy { position: absolute; top: 52px; left: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; width: 150px; box-sizing: border-box; height: 40px; padding: 0 10px; border-radius: 10px; background: rgba(10,16,12,.82); border: 1px solid rgba(190,170,120,.28); color: #d8c89a; backdrop-filter: blur(6px); }
+.energy-wrap { position: absolute; top: 52px; left: 12px; z-index: 2; }
+.energy { cursor: pointer; font: inherit; display: flex; align-items: center; gap: 8px; width: 110px; box-sizing: border-box; height: 40px; padding: 0 10px; border-radius: 10px; background: rgba(10,16,12,.82); border: 1px solid rgba(190,170,120,.28); color: #d8c89a; backdrop-filter: blur(6px); }
 .xp-wrap { position: absolute; top: 12px; left: 12px; z-index: 3; }
-.xp { position: relative; display: flex; align-items: center; gap: 8px; width: 150px; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 10px; background: rgba(10,16,12,.82); border: 1px solid rgba(190,170,120,.28); color: #a5dcff; backdrop-filter: blur(6px); font: inherit; font-size: 11px; cursor: pointer; }
+.xp { position: relative; display: flex; align-items: center; gap: 8px; width: 110px; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 10px; background: rgba(10,16,12,.82); border: 1px solid rgba(190,170,120,.28); color: #a5dcff; backdrop-filter: blur(6px); font: inherit; font-size: 11px; cursor: pointer; }
 .xp:hover, .xp[aria-expanded="true"] { border-color: rgba(220,200,140,.55); }
 .xp-panel { position: absolute; top: 0; left: calc(100% + 8px); min-width: 150px; padding: 10px 12px; border-radius: 9px; background: rgba(10,16,12,.85); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(6px); color: #d8c89a; white-space: nowrap; }
 .xp-panel h3 { margin: 0 0 6px; font-size: 13px; opacity: .8; font-weight: 600; }
@@ -104,7 +105,9 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .energy svg { width: 15px; height: 15px; flex: none; }
 .energy .meter { flex: 1; height: 5px; }
 .energy .meter i { background: linear-gradient(90deg, #8a7a4a, #f0e2b8); box-shadow: none; transition: width .5s linear; }
+.energy.low .meter i { opacity: .55; }
 .energy b { font-size: 12px; min-width: 24px; text-align: right; font-weight: 600; }
+.energy-wrap .xp-count b { color: #f0e2b8; }
 
 .scene-picker { display: flex; gap: 6px; margin: 4px 0 8px; }
 .scene-opt { flex: 1; padding: 6px 4px; border-radius: 6px; border: 1px solid rgba(190,170,120,.28); background: rgba(190,170,120,.06); color: #d8c89a; font: inherit; font-size: 12px; cursor: pointer; }
@@ -141,3 +144,9 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
   80% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-46px); }
 }
+.breath { position: absolute; left: 50%; top: 16%; width: 160px; height: 160px; margin-left: -80px; z-index: 3; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.breath-ring { position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(240,226,184,.7); background: radial-gradient(circle, rgba(255,170,80,.14), rgba(255,170,80,0) 70%); box-shadow: 0 0 24px rgba(255,170,80,.35); transition-property: transform; transition-timing-function: ease-in-out; }
+.breath-label { position: relative; color: #f0e2b8; font-size: 15px; letter-spacing: .14em; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+.breath-picker { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 3; display: flex; gap: 6px; }
+.breath-picker button { border: 1px solid rgba(190,170,120,.28); border-radius: 8px; padding: 6px 10px; background: rgba(0,0,0,.4); color: #d8c89a; font: inherit; font-size: 12px; cursor: pointer; }
+.breath-picker button.on { color: #f0e2b8; border-color: rgba(240,226,184,.7); }

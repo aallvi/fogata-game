@@ -9,6 +9,10 @@ export interface SceneCtx {
   u: number
   baseY: number
   cx: number
+  /** vertical foreshortening of the fire (1 = side-on, <1 = seen from above) */
+  squash: number
+  /** ry/rx of things lying on the ground around the fire (light pools, stone ring) */
+  ring: number
 }
 
 export interface Tex {

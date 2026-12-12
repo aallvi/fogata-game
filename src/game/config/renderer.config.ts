@@ -4,6 +4,11 @@ export const SCENE_IDS = ['forest', 'beach', 'hill'] as const
 export type SceneId = (typeof SCENE_IDS)[number]
 export const DEFAULT_SCENE: SceneId = 'forest'
 
+/** Camera shots ("planos"): how the same scene is framed. */
+export const VIEW_IDS = ['front', 'tree', 'aerial'] as const
+export type ViewId = (typeof VIEW_IDS)[number]
+export const DEFAULT_VIEW: ViewId = 'front'
+
 export const RENDER_CONFIG = {
   flameRamp: [0xff9a2a, 0xff8a1f, 0xf0500c, 0xb02a06, 0x4a0e03],
   coreRamp: [0xffe9a0, 0xffc247, 0xff9a2a, 0xff6a14],
@@ -12,9 +17,10 @@ export const RENDER_CONFIG = {
   sparkRamp: [0xffe08a, 0xff9a2e, 0xff4a12],
   smokeRamp: [0x8a6a58, 0x55616b, 0x3a4650],
   emit: {
-    flame: [14, 80],
-    core: [6, 34],
-    base: [8, 26],
+    // flame body is a shader now (flameShader.ts); these soft tongues only add a little volume
+    flame: [0, 0],
+    core: [0, 0],
+    base: [3, 8],
     smoke: [1.2, 3.5],
     spark: [1.5, 18],
     ember: [0.3, 3],

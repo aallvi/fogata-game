@@ -67,3 +67,31 @@ export function contemplationPhrase(startMs: number, nowMs: number): string {
   const seed = Math.floor(startMs / 1000) % n
   return CONTEMPLATION_PHRASES[(seed + step * 7) % n] // 7 is coprime with 50
 }
+
+export type BreathPhase = { label: string; seconds: number; scale: number }
+export type BreathPattern = { id: string; name: string; phases: readonly BreathPhase[] }
+
+const IN = 'Inhala', HOLD = 'Sostén', OUT = 'Exhala'
+export const BREATH_PATTERNS: readonly BreathPattern[] = [
+  { id: '478', name: '4-7-8', phases: [
+    { label: IN, seconds: 4, scale: 1 },
+    { label: HOLD, seconds: 7, scale: 1 },
+    { label: OUT, seconds: 8, scale: 0.45 },
+  ] },
+  { id: '44', name: '4-4', phases: [
+    { label: IN, seconds: 4, scale: 1 },
+    { label: OUT, seconds: 4, scale: 0.45 },
+  ] },
+]
+
+/** Phase index + seconds into it for elapsed time within a looping pattern. */
+export function breathPhaseAt(p: BreathPattern, elapsedMs: number): { index: number; into: number } {
+  const total = p.phases.reduce((a, x) => a + x.seconds, 0) * 1000
+  let t = ((elapsedMs % total) + total) % total
+  for (let i = 0; i < p.phases.length; i++) {
+    const d = p.phases[i].seconds * 1000
+    if (t < d) return { index: i, into: t / 1000 }
+    t -= d
+  }
+  return { index: 0, into: 0 }
+}
