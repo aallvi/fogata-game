@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ambientAudio } from '../services/audio/AmbientAudio'
+import { gameAudio } from '../services/audio/GameAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
 import { useViewStore } from '../store/viewStore'
@@ -8,7 +8,10 @@ import { SCENE_IDS, ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
 const SCENE_LABEL = { forest: 'Bosque', beach: 'Playa', hill: 'Cerro' } as const
 
 export function Settings() {
-  const [muted, setMuted] = useState(false)
+  const sound = useViewStore((s) => s.sound)
+  const ambient = useViewStore((s) => s.ambient)
+  const setSound = useViewStore((s) => s.setSound)
+  const setAmbient = useViewStore((s) => s.setAmbient)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const fire = useGameStore((s) => s.fire)
@@ -16,21 +19,6 @@ export function Settings() {
   const setScene = useViewStore((s) => s.setScene)
   const zoom = useViewStore((s) => s.zoom)
   const setZoom = useViewStore((s) => s.setZoom)
-
-  // Browsers need a gesture: start on first interaction.
-  useEffect(() => {
-    const start = () => {
-      ambientAudio.start()
-      const f = useGameStore.getState().fire
-      ambientAudio.setIntensity(f.intensity, f.isBurning)
-    }
-    window.addEventListener('pointerdown', start, { once: true })
-    const unsub = useGameStore.subscribe((s) => ambientAudio.setIntensity(s.fire.intensity, s.fire.isBurning))
-    return () => {
-      window.removeEventListener('pointerdown', start)
-      unsub()
-    }
-  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -42,9 +30,15 @@ export function Settings() {
   }, [open])
 
   const toggleSound = () => {
-    ambientAudio.start()
-    ambientAudio.setMuted(!muted)
-    setMuted(!muted)
+    gameAudio.start()
+    setSound(!sound)
+  }
+  // ambient can't play without the fire: its switch only works while sound is on
+  const ambientOn = sound && ambient
+  const toggleAmbient = () => {
+    if (!sound) return
+    gameAudio.start()
+    setAmbient(!ambient)
   }
 
   return (
@@ -58,9 +52,13 @@ export function Settings() {
       {open && (
         <div className="settings-panel">
           <h3>Configuración</h3>
-          <button className="setting-row" onClick={toggleSound} role="switch" aria-checked={!muted}>
+          <button className="setting-row" onClick={toggleSound} role="switch" aria-checked={sound}>
             <span>Sonido</span>
-            <i className={`switch${muted ? '' : ' on'}`} />
+            <i className={`switch${sound ? ' on' : ''}`} />
+          </button>
+          <button className="setting-row sub" onClick={toggleAmbient} role="switch" aria-checked={ambientOn} disabled={!sound}>
+            <span>Ambiente</span>
+            <i className={`switch${ambientOn ? ' on' : ''}`} />
           </button>
           <h3>Escenario</h3>
           <div className="scene-picker" role="radiogroup" aria-label="Escenario">

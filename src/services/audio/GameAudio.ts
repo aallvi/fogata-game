@@ -1,14 +1,26 @@
-/** Procedural forest ambience (no assets): wind, crickets, owl, fire crackle. */
-export class AmbientAudio {
+import { AUDIO_CONFIG } from '../../game/config/audio.config'
+
+const F = AUDIO_CONFIG.fire
+const A = AUDIO_CONFIG.ambient
+
+/**
+ * Procedural audio, no assets. Buses: master ← fire + ambient + sfx.
+ * Fire: roar + crackle. Ambient: wind, crickets, owl.
+ * Sound on/off mutes everything; ambient can be muted alone (never fire alone).
+ */
+export class GameAudio {
   private ctx: AudioContext | null = null
   private master!: GainNode
+  private fireBus!: GainNode
+  private ambientBus!: GainNode
   private fireGain!: GainNode
   private timers: number[] = []
   private intensity = 0
-  private muted = false
+  private burning = false
+  private soundOn = true
+  private ambientOn = true
   private noise!: AudioBuffer
 
-  get isMuted() { return this.muted }
   get isStarted() { return !!this.ctx }
 
   /** Must be called from a user gesture. */
@@ -20,30 +32,43 @@ export class AmbientAudio {
     const ctx = new AudioContext()
     this.ctx = ctx
     this.master = ctx.createGain()
-    this.master.gain.value = this.muted ? 0 : 0.8
+    this.master.gain.value = this.soundOn ? AUDIO_CONFIG.masterVolume : 0
     this.master.connect(ctx.destination)
+    this.fireBus = ctx.createGain()
+    this.fireBus.gain.value = F.volume
+    this.fireBus.connect(this.master)
+    this.ambientBus = ctx.createGain()
+    this.ambientBus.gain.value = this.ambientOn ? A.volume : 0
+    this.ambientBus.connect(this.master)
     this.noise = this.makeNoise(ctx)
     this.startWind()
     this.startFire()
+    this.setIntensity(this.intensity, this.burning)
     this.startCrickets()
-    this.timers.push(window.setInterval(() => this.maybeOwl(), 9000))
-    this.timers.push(window.setInterval(() => this.maybeCrackle(), 120))
+    this.timers.push(window.setInterval(() => this.maybeOwl(), A.owl.everyMs))
+    this.timers.push(window.setInterval(() => this.maybeCrackle(), F.crackle.everyMs))
   }
 
-  setMuted(m: boolean) {
-    this.muted = m
-    if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.8, this.ctx.currentTime, 0.15)
+  /** sound=false silences everything; ambient only applies while sound is on. */
+  setEnabled(sound: boolean, ambient: boolean) {
+    this.soundOn = sound
+    this.ambientOn = ambient
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    this.master.gain.setTargetAtTime(sound ? AUDIO_CONFIG.masterVolume : 0, t, AUDIO_CONFIG.fade)
+    this.ambientBus.gain.setTargetAtTime(ambient ? A.volume : 0, t, AUDIO_CONFIG.fade)
   }
 
   setIntensity(v: number, burning: boolean) {
+    this.burning = burning
     this.intensity = burning ? v / 100 : 0
-    if (this.ctx) this.fireGain.gain.setTargetAtTime(0.03 + this.intensity * 0.16, this.ctx.currentTime, 0.4)
+    if (this.ctx) this.fireGain.gain.setTargetAtTime(F.roar.base + this.intensity * F.roar.perIntensity, this.ctx.currentTime, 0.4)
   }
 
   /** Soft rising chime (pentatonic arpeggio + sparkle) for finding resources. */
   playReward() {
     const ctx = this.ctx
-    if (!ctx || this.muted) return
+    if (!ctx || !this.soundOn) return
     const t = ctx.currentTime + 0.02
     const notes = [659.25, 783.99, 987.77, 1318.51] // E5 G5 B5 E6
     notes.forEach((f, i) => {
@@ -68,7 +93,7 @@ export class AmbientAudio {
   /** Sizzle + short pained blip for getting burned. */
   playBurn() {
     const ctx = this.ctx
-    if (!ctx || this.muted) return
+    if (!ctx || !this.soundOn) return
     const t = ctx.currentTime + 0.01
     void ctx.resume()
     // white noise (the shared buffer is brown noise: almost no highs, inaudible after a highpass)
@@ -101,6 +126,7 @@ export class AmbientAudio {
     o.stop(t + 0.3)
   }
 
+  /** Tears everything down (used on hot reload so an old engine doesn't keep playing). */
   stop() {
     this.timers.forEach(clearInterval)
     this.timers = []
@@ -136,10 +162,10 @@ export class AmbientAudio {
 
   private startWind() {
     const ctx = this.ctx!
-    const f = this.loop('bandpass', 450, 0.6)
+    const f = this.loop('bandpass', A.wind.freq, 0.6)
     const g = ctx.createGain()
-    g.gain.value = 0.25
-    f.connect(g).connect(this.master)
+    g.gain.value = A.wind.gain
+    f.connect(g).connect(this.ambientBus)
     const lfo = ctx.createOscillator()
     lfo.frequency.value = 0.12
     const depth = ctx.createGain()
@@ -156,14 +182,14 @@ export class AmbientAudio {
 
   private startFire() {
     const ctx = this.ctx!
-    const f = this.loop('lowpass', 900, 0.5)
+    const f = this.loop('lowpass', F.roar.cutoff, 0.5)
     this.fireGain = ctx.createGain()
-    this.fireGain.gain.value = 0.03
-    f.connect(this.fireGain).connect(this.master)
+    this.fireGain.gain.value = F.roar.base
+    f.connect(this.fireGain).connect(this.fireBus)
   }
 
   private maybeCrackle() {
-    if (!this.ctx || this.intensity <= 0 || Math.random() > 0.15 + this.intensity * 0.5) return
+    if (!this.ctx || this.intensity <= 0 || Math.random() > F.crackle.base + this.intensity * F.crackle.perIntensity) return
     const ctx = this.ctx
     const t = ctx.currentTime
     const src = ctx.createBufferSource()
@@ -175,16 +201,16 @@ export class AmbientAudio {
     const peak = (0.05 + Math.random() * 0.14) * (0.4 + this.intensity)
     g.gain.setValueAtTime(peak, t)
     g.gain.exponentialRampToValueAtTime(0.0005, t + 0.02 + Math.random() * 0.05)
-    src.connect(f).connect(g).connect(this.master)
+    src.connect(f).connect(g).connect(this.fireBus)
     src.start(t, Math.random() * 2, 0.1)
   }
 
   private startCrickets() {
     const ctx = this.ctx!
     const g = ctx.createGain()
-    g.gain.value = 0.012
-    g.connect(this.master)
-    for (const base of [4300, 4700, 5100]) {
+    g.gain.value = A.crickets.gain
+    g.connect(this.ambientBus)
+    for (const base of A.crickets.freqs) {
       const osc = ctx.createOscillator()
       osc.frequency.value = base
       const am = ctx.createGain()
@@ -205,7 +231,7 @@ export class AmbientAudio {
   }
 
   private maybeOwl() {
-    if (!this.ctx || Math.random() > 0.35) return
+    if (!this.ctx || Math.random() > A.owl.chance) return
     const ctx = this.ctx
     const t = ctx.currentTime
     const hoot = (at: number, dur: number, f0: number) => {
@@ -215,9 +241,9 @@ export class AmbientAudio {
       o.frequency.exponentialRampToValueAtTime(f0 * 0.85, at + dur)
       const g = ctx.createGain()
       g.gain.setValueAtTime(0, at)
-      g.gain.linearRampToValueAtTime(0.05, at + 0.06)
+      g.gain.linearRampToValueAtTime(A.owl.gain, at + 0.06)
       g.gain.exponentialRampToValueAtTime(0.0005, at + dur)
-      o.connect(g).connect(this.master)
+      o.connect(g).connect(this.ambientBus)
       o.start(at)
       o.stop(at + dur + 0.05)
     }
@@ -226,4 +252,7 @@ export class AmbientAudio {
   }
 }
 
-export const ambientAudio = new AmbientAudio()
+export const gameAudio = new GameAudio()
+
+// dev: Vite re-runs this module on edit; silence the previous instance
+if (import.meta.hot) import.meta.hot.dispose(() => gameAudio.stop())

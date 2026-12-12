@@ -376,35 +376,20 @@ export class FireScene {
     stones.sort((p, q) => p.y - q.y)
     for (const st of stones) if (!st.front) drawStone(back, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
 
-    // teepee: logs lean on a shared apex above the ash bed; none points straight at the camera
-    const apex = { x: cx, y: gy - u * 1.0 }
-    const log = (layer: Container, deg: number, th: number, reach: number, r = 1) => {
-      const a = (deg * Math.PI) / 180
-      const fx = cx + Math.cos(a) * u * 0.86 * r
-      const fy = gy + Math.sin(a) * u * 0.24 * r
-      const tx = fx + (apex.x - fx) * reach + rand(-u * 0.04, u * 0.04)
-      const ty = fy + (apex.y - fy) * reach
-      drawLog(layer, fx, fy, tx, ty, u * th, kit, { char: 0.45 })
-    }
-    log(back, 200, 0.2, 0.92)
-    log(back, 340, 0.2, 0.92)
-    log(back, 235, 0.18, 0.95, 0.85)
-    log(back, 305, 0.18, 0.95, 0.85)
-
-    // inside the teepee: a log lying across the base + kindling leaning to the apex (behind the flame)
-    drawLog(back, cx - u * 0.72, gy + u * 0.04, cx + u * 0.6, gy - u * 0.04, u * 0.2, kit, { char: 0.7 })
-    drawLog(back, cx + u * 0.55, gy + u * 0.12, cx - u * 0.35, gy - u * 0.02, u * 0.15, kit, { char: 0.6 })
-    for (const deg of [195, 230, 260, 285, 315, 345]) {
-      const a = (deg * Math.PI) / 180
-      const fx = cx + Math.cos(a) * u * 0.42
-      const fy = gy + u * 0.08 + Math.sin(a) * u * 0.1
-      const reach = rand(0.6, 0.85)
-      drawLog(back, fx, fy, fx + (apex.x - fx) * reach + rand(-u * 0.06, u * 0.06), fy + (apex.y - fy) * reach, u * rand(0.06, 0.09), kit, { char: 0.6, cut: false })
-    }
-    log(front, 160, 0.24, 0.8)
-    log(front, 20, 0.24, 0.8)
-    log(front, 128, 0.16, 0.42, 0.95)
-    log(front, 58, 0.16, 0.42, 0.95)
+    // criss-cross "A" stack (fireplace style): long logs lean in at a low angle from both sides and
+    // cross past each other above the embers instead of meeting at a point. Coordinates in u from (cx, gy);
+    // each log goes from its sawn outer end to its charred inner end.
+    const log = (layer: Container, x0: number, y0: number, x1: number, y1: number, th: number, char = 0.5) =>
+      drawLog(layer, cx + u * (x0 + rand(-0.03, 0.03)), gy + u * y0, cx + u * (x1 + rand(-0.03, 0.03)), gy + u * (y1 + rand(-0.02, 0.02)), u * th, kit, { char })
+    // back pair: the tall X behind the flames
+    log(back, -1.35, -0.02, 0.32, -0.8, 0.21)
+    log(back, 1.35, -0.05, -0.3, -0.82, 0.21)
+    // a half-burnt log lying across the embers, at the back
+    log(back, 0.95, -0.02, -0.85, 0.04, 0.18, 0.75)
+    // front: one log from each side crossing low, then a shorter one over the middle
+    log(front, -1.25, 0.24, 0.18, -0.48, 0.24)
+    log(front, 1.22, 0.2, -0.12, -0.5, 0.23)
+    log(front, -0.38, 0.44, 0.5, -0.28, 0.2, 0.6)
 
     for (const st of stones) if (st.front) drawStone(front, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
 

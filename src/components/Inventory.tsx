@@ -3,7 +3,7 @@ import { useGameStore } from '../store/gameStore'
 import { canIgnite, isOverheat } from '../game/engine/GameEngine'
 import { fuelHint, maxFuelSeconds } from '../game/engine/FireSimulation'
 import { REWARD_CONFIG } from '../game/config/fire.config'
-import { ambientAudio } from '../services/audio/AmbientAudio'
+import { gameAudio } from '../services/audio/GameAudio'
 import { ENERGY_CONFIG } from '../game/config/energy.config'
 import { gatherPhrase } from '../game/config/gather.config'
 
@@ -36,7 +36,7 @@ export function Inventory() {
   const lastGatherAt = useGameStore((s) => s.lastGather?.at)
   useEffect(() => {
     const r = useGameStore.getState().lastGather
-    if (r && (r.branches > 0 || r.logs > 0)) ambientAudio.playReward()
+    if (r && (r.branches > 0 || r.logs > 0)) gameAudio.playReward()
   }, [lastGatherAt])
   const state = useGameStore()
   const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, contemplate, gatherEndsAt } = state

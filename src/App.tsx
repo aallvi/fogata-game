@@ -8,8 +8,10 @@ import { XpBar } from './components/XpBar'
 import { Contemplation } from './components/Contemplation'
 import { FloatingText } from './components/FloatingText'
 import { useGameStore } from './store/gameStore'
+import { useAudioSync } from './services/audio/useAudioSync'
 
 export default function App() {
+  useAudioSync()
   useEffect(() => {
     const id = setInterval(() => useGameStore.getState().tick(), 500)
     return () => clearInterval(id)

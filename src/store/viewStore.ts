@@ -3,6 +3,8 @@ import { DEFAULT_SCENE, SCENE_IDS, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../g
 
 const KEY = 'ember:scene'
 const ZKEY = 'ember:zoom'
+const SKEY = 'ember:sound'
+const AKEY = 'ember:ambient'
 
 /** `?scene=beach&zoom=0.7` overrides the saved choice (handy to try looks). */
 const query = (k: string) => {
@@ -34,11 +36,25 @@ function loadZoom(): number {
   }
 }
 
+const loadFlag = (k: string) => {
+  try {
+    return localStorage.getItem(k) !== '0'
+  } catch {
+    return true
+  }
+}
+
 interface ViewStore {
   scene: SceneId
   /** ZOOM_MIN..ZOOM_MAX; ZOOM_MAX = closest (default view) */
   zoom: number
+  /** all sound (fire + ambient + effects) */
+  sound: boolean
+  /** ambient layer; only audible while sound is on (fire can never be muted alone) */
+  ambient: boolean
   setScene: (s: SceneId) => void
+  setSound: (on: boolean) => void
+  setAmbient: (on: boolean) => void
   setZoom: (z: number) => void
 }
 
@@ -54,6 +70,16 @@ const save = (k: string, v: string) => {
 export const useViewStore = create<ViewStore>((set) => ({
   scene: load(),
   zoom: loadZoom(),
+  sound: loadFlag(SKEY),
+  ambient: loadFlag(AKEY),
+  setSound: (sound) => {
+    save(SKEY, sound ? '1' : '0')
+    set({ sound })
+  },
+  setAmbient: (ambient) => {
+    save(AKEY, ambient ? '1' : '0')
+    set({ ambient })
+  },
   setScene: (scene) => {
     save(KEY, scene)
     set({ scene })

@@ -3,7 +3,7 @@ import type { GameState, GatherResult, ContemplationResult } from '../types/Game
 import { loadGame, saveGame, loadHistory, saveHistory } from '../services/persistence/storage'
 import type { HistoryEntry, HistoryKind } from '../types/History'
 import { describeItems, pushHistory } from '../game/engine/History'
-import { ambientAudio } from '../services/audio/AmbientAudio'
+import { gameAudio } from '../services/audio/GameAudio'
 import { XP_CONFIG } from '../game/config/xp.config'
 import { maxEnergy } from '../game/engine/Experience'
 import { rollLossEvents } from '../game/engine/LossEvents'
@@ -77,7 +77,7 @@ export const useGameStore = create<Store>((set, get) => {
     const now = Date.now()
     const next = action(g, now)
     if (next === g) return
-    if (didBurn(next)) ambientAudio.playBurn()
+    if (didBurn(next)) gameAudio.playBurn()
     // baseline = same tick the action ran on, so decay isn't counted as a gain
     const base = tickGame(g, now, true)
     const floats: FloatText[] = []
@@ -110,7 +110,7 @@ export const useGameStore = create<Store>((set, get) => {
     const now = Date.now()
     const { game, result } = endContemplate(g, now)
     if (!result) return
-    if (fmtContemplated(result.gained) !== '0' || result.xp > 0) ambientAudio.playReward()
+    if (fmtContemplated(result.gained) !== '0' || result.xp > 0) gameAudio.playReward()
     set({
       fire: game.fire, inventory: game.inventory, rewards: game.rewards, energy: game.energy,
       level: game.level, experience: game.experience, contemplatingSince: 0, contemplationStartEnergy: 0, contemplationXp: 0, contemplationXpAcc: 0,
