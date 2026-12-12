@@ -72,12 +72,13 @@ const BURN_TEXT = 'Te quemaste: había demasiado fuego para controlar. Pierdes e
 
 export const useGameStore = create<Store>((set, get) => {
   /** Runs a fuel action; logs a burn instead of the normal text when the fire was over the level limit. */
-  const feed = (action: (g: GameState, now: number) => GameState, text: string, itemName: string) => {
+  const feed = (action: (g: GameState, now: number) => GameState, text: string, itemName: string, sound?: () => void) => {
     const g = get()
     const now = Date.now()
     const next = action(g, now)
     if (next === g) return
     if (didBurn(next)) gameAudio.playBurn()
+    else sound?.()
     // baseline = same tick the action ran on, so decay isn't counted as a gain
     const base = tickGame(g, now, true)
     const floats: FloatText[] = []
@@ -135,8 +136,8 @@ export const useGameStore = create<Store>((set, get) => {
     const at = Date.now()
     set({ inventory: next.inventory, fire: next.fire, ...xpFields(next), strikes: g.strikes + 1, history: logLevels(log(g.history, 'action', 'Encendiste la fogata', at), g, next, at) })
   },
-  addBranch: () => feed(addBranchToFire, 'Echaste una rama al fuego', 'rama'),
-  addLog: () => feed(addLogToFire, 'Echaste un tronco al fuego', 'tronco'),
+  addBranch: () => feed(addBranchToFire, 'Echaste una rama al fuego', 'rama', () => gameAudio.playAddBranch()),
+  addLog: () => feed(addLogToFire, 'Echaste un tronco al fuego', 'tronco', () => gameAudio.playAddLog()),
   addCardboard: () => feed(applyCardboard, 'Usaste cartón para avivar el fuego', 'cartón'),
   tick: () => {
     const g = get()

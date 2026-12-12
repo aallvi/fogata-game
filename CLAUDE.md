@@ -19,7 +19,7 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 - `src/components`: `FireCanvas`, `Inventory` (bolsa/acciones/estado), `EnergyBar`, `XpBar`, `Settings`, `History`, `Contemplation`, `FloatingText`.
 - `src/store`: `gameStore` (estado de juego + acciones + floats/historial), `viewStore` (escena, zoom, sonido/ambiente; solo UI).
 - Sonido: switch "Sonido" apaga todo; "Ambiente" apaga solo ambiente. Nunca fuego apagado con ambiente sonando.
-- `src/services`: `persistence/storage` (save `ember:save:v1`, carga tolerante), `audio/{GameAudio (procedural; buses master←fuego+ambiente), useAudioSync (montado en App)}`.
+- `src/services`: `persistence/storage` (save `ember:save:v1`, carga tolerante), `audio/{GameAudio (archivos WAV en `public/assets/sounds`, generados con `node scripts/gen-sounds.mjs`; buses master←fuego+ambiente; sfx rama/tronco), useAudioSync (montado en App)}`.
 - `src/types`: `Fire`, `Game`, `Inventory`, `History`.
 - `public/`: iconos PWA, `assets/{backgrounds,fire,icons,particles,sounds,wood}`.
 

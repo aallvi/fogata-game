@@ -19,7 +19,7 @@ export function FireCanvas() {
       if (cancelled) return s.destroy()
       scene = s
       s.setFire(useGameStore.getState().fire)
-      unDev = installDevTools(s)
+      if (import.meta.env.DEV) unDev = installDevTools(s)
       s.onZoomGesture = (z) => useViewStore.getState().setZoom(z)
       unsubView = useViewStore.subscribe((st) => {
         s.setScene(st.scene)
