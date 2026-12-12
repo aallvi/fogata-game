@@ -15,7 +15,7 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 ## Estructura
 - `src/game/engine`: `GameEngine` (acciones, tick, recompensas), `FireSimulation` (fuego, tope de combustible), `Experience` (niveles), `LossEvents` (eventos de pérdida), `History`. Tests `*.test.ts` al lado.
 - `src/game/config`: todo el balance (`fire`, `energy`, `xp`, `events`, `gather`, `contemplation`) + `renderer.config` (visual, escenas, zoom).
-- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props`, `textures`, `util`, `devTools`, `scenes/{forest,beach,hill}` (cada escena = `SceneDef`), `views/{front,tree,aerial}` (cada plano = `ViewDef`: cámara, props del suelo, backdrop propio, anclas de mascota).
+- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props` (rocas, troncos teepee, cenizas; trazo suave con `FillGradient`), `textures`, `util`, `devTools`, `scenes/{forest,beach,hill}` (cada escena = `SceneDef`). La fogata (anillo de rocas apretado + troncos en teepee) se arma en `FireScene.layoutPyre`.
 - `src/components`: `FireCanvas`, `Inventory` (bolsa/acciones/estado), `EnergyBar`, `XpBar`, `Settings`, `History`, `Contemplation`, `FloatingText`.
 - `src/store`: `gameStore` (estado de juego + acciones + floats/historial), `viewStore` (escena, zoom; solo UI).
 - `src/services`: `persistence/storage` (save `ember:save:v1`, carga tolerante), `audio/AmbientAudio`.
@@ -38,11 +38,10 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 - Eventos de pérdida (zorro, viento, lluvia…) cada 30 min reales, menos probables si se mira el fuego; se registran en Historial.
 - Escenas: bosque, playa, cerro; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
 
-## Planos (views) y dev visual
-- Escena = lugar (bosque/playa/cerro); plano = encuadre (`front`, `tree`, `aerial`). `viewStore.view`, selector en Settings.
-- `ViewDef`: `baseY`, `unitK`, `squash` (escorzo de llama/humo), `ring` (ry/rx del suelo), `drawBackdrop?`, `layoutProps` → devuelve `Anchors` (`pet`, `seat`) para futuras mascotas.
-- Decorado (tronco, copa, rocas) se pinta en el canvas del backdrop (`views/paint.ts`) → la luz de la fogata lo ilumina gratis.
-- Probar looks: URL `?view=aerial&scene=beach&fire=100&zoom=0.8&debug` o consola `ember.help()`; teclas V plano · B escena · F intensidad forzada. `debug` dibuja las anclas.
+## Dev visual
+- Un solo encuadre frontal (los planos árbol/aéreo se eliminaron para enfocarse en el fuego).
+- Tonos de roca por escena en `RENDER_CONFIG.stones`.
+- Probar looks: URL `?scene=beach&fire=100&zoom=0.8` o consola `ember.help()`; teclas B escena · F intensidad forzada.
 
 ## Comandos
 `npm run dev` | `build` | `test` | `lint` | `deploy` (gh-pages -d dist)

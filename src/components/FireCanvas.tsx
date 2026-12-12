@@ -15,7 +15,7 @@ export function FireCanvas() {
     let unDev: (() => void) | null = null
     let cancelled = false
 
-    FireScene.create(el, useViewStore.getState().scene, useViewStore.getState().zoom, useViewStore.getState().view).then((s) => {
+    FireScene.create(el, useViewStore.getState().scene, useViewStore.getState().zoom).then((s) => {
       if (cancelled) return s.destroy()
       scene = s
       s.setFire(useGameStore.getState().fire)
@@ -23,7 +23,6 @@ export function FireCanvas() {
       s.onZoomGesture = (z) => useViewStore.getState().setZoom(z)
       unsubView = useViewStore.subscribe((st) => {
         s.setScene(st.scene)
-        s.setView(st.view)
         s.setZoom(st.zoom)
       })
       unsub = useGameStore.subscribe((st, prev) => {

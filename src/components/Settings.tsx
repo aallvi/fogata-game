@@ -3,10 +3,9 @@ import { ambientAudio } from '../services/audio/AmbientAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
 import { useViewStore } from '../store/viewStore'
-import { SCENE_IDS, VIEW_IDS, ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
+import { SCENE_IDS, ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
 
 const SCENE_LABEL = { forest: 'Bosque', beach: 'Playa', hill: 'Cerro' } as const
-const VIEW_LABEL = { front: 'Frontal', tree: 'Árbol', aerial: 'Aérea' } as const
 
 export function Settings() {
   const [muted, setMuted] = useState(false)
@@ -15,8 +14,6 @@ export function Settings() {
   const fire = useGameStore((s) => s.fire)
   const scene = useViewStore((s) => s.scene)
   const setScene = useViewStore((s) => s.setScene)
-  const view = useViewStore((s) => s.view)
-  const setView = useViewStore((s) => s.setView)
   const zoom = useViewStore((s) => s.zoom)
   const setZoom = useViewStore((s) => s.setZoom)
 
@@ -70,14 +67,6 @@ export function Settings() {
             {SCENE_IDS.map((id) => (
               <button key={id} role="radio" aria-checked={scene === id} className={`scene-opt${scene === id ? ' on' : ''}`} onClick={() => setScene(id)}>
                 {SCENE_LABEL[id]}
-              </button>
-            ))}
-          </div>
-          <h3>Plano</h3>
-          <div className="scene-picker" role="radiogroup" aria-label="Plano">
-            {VIEW_IDS.map((id) => (
-              <button key={id} role="radio" aria-checked={view === id} className={`scene-opt${view === id ? ' on' : ''}`} onClick={() => setView(id)}>
-                {VIEW_LABEL[id]}
               </button>
             ))}
           </div>

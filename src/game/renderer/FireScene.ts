@@ -1,12 +1,11 @@
-import { Application, Container, DisplacementFilter, Graphics, Rectangle, Sprite, Texture } from 'pixi.js'
+import { Application, Container, DisplacementFilter, Rectangle, Sprite, Texture } from 'pixi.js'
 import type { FireState } from '../../types/Fire'
 import { effectiveIntensity } from '../engine/FireSimulation'
-import { DEFAULT_SCENE, DEFAULT_VIEW, RENDER_CONFIG as RC, ZOOM_MAX, ZOOM_MIN, type SceneId, type ViewId } from '../config/renderer.config'
+import { DEFAULT_SCENE, RENDER_CONFIG as RC, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../config/renderer.config'
 import { FlameBody } from './flameShader'
-import type { Warm } from './props'
+import { drawHearth, drawLog, drawStick, drawStone, type PropKit, type Warm } from './props'
 import { SCENES } from './scenes'
 import type { Ambient, SceneCtx, Tex } from './scenes/types'
-import { VIEWS, type Anchors } from './views'
 import { flameCanvas, noiseCanvas, smokeCanvas, softCanvas, streakCanvas, vignetteCanvas } from './textures'
 import { clamp, gauss, lerp, makeCanvas, noise1, ramp, rand, smoothstep } from './util'
 
@@ -20,12 +19,6 @@ interface Particle {
   life: number
   size: number
   phase: number
-}
-
-const STONE_PALETTE: Record<SceneId, [number, number]> = {
-  forest: [0x2a2f38, 0x4c525c],
-  beach: [0x30363b, 0x5a6169],
-  hill: [0x2a2a31, 0x4a4a56],
 }
 
 const tall = (kind: Kind) => kind === 'flame' || kind === 'core' || kind === 'base'
@@ -69,11 +62,6 @@ export class FireScene {
   private noiseSprite!: Sprite
 
   private sceneId: SceneId = DEFAULT_SCENE
-  private viewId: ViewId = DEFAULT_VIEW
-  /** where companions can sit (px); refreshed on every layout */
-  anchors: Anchors = {}
-  private marks = new Graphics()
-  private showMarks = false
   private target: FireState | null = null
   private shown = 0
   private time = 0
@@ -96,10 +84,9 @@ export class FireScene {
   private hand = { x: 0, y: 0, vx: 0, vy: 0, active: false, lastMove: 0, lastX: 0, lastY: 0 }
   private cleanup: (() => void)[] = []
 
-  static async create(host: HTMLElement, scene: SceneId = DEFAULT_SCENE, zoom = ZOOM_MAX, view: ViewId = DEFAULT_VIEW): Promise<FireScene> {
+  static async create(host: HTMLElement, scene: SceneId = DEFAULT_SCENE, zoom = ZOOM_MAX): Promise<FireScene> {
     const s = new FireScene()
     s.sceneId = scene
-    s.viewId = view
     s.zoom = clamp(zoom, ZOOM_MIN, ZOOM_MAX)
     await s.app.init({ preference: 'webgl', resizeTo: host, background: 0x04080f, antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
     host.appendChild(s.app.canvas)
@@ -119,7 +106,7 @@ export class FireScene {
     }
     this.world.addChild(
       this.lightLayer, this.backProps, this.coalLayer, this.flameLayer,
-      this.frontProps, this.smokeLayer, this.sparkLayer, this.ambFront, this.marks,
+      this.frontProps, this.smokeLayer, this.sparkLayer, this.ambFront,
     )
     this.flameLayer.addChild(this.flameBody.mesh)
     this.noiseSprite = new Sprite(noiseTex)
@@ -198,16 +185,13 @@ export class FireScene {
   }
 
   private get cx() { return this.app.screen.width / 2 }
-  /** how much rounder the ground ellipse is than in the side-on shot (>= 1) */
-  private get floorK() { return Math.max(1, this.view.ring / 0.31) }
-  private get view() { return VIEWS[this.viewId] }
-  private get baseY() { return this.app.screen.height * this.view.baseY[this.app.screen.height > this.app.screen.width ? 0 : 1] }
+  private get baseY() { return this.app.screen.height * (this.app.screen.height > this.app.screen.width ? 0.64 : 0.66) }
   /** Base size unit: bigger fire on narrow (mobile) screens. */
-  private get unit() { return Math.min(this.app.screen.width / 5.2, this.app.screen.height / 8.5) * this.zoom * this.view.unitK }
+  private get unit() { return Math.min(this.app.screen.width / 5.2, this.app.screen.height / 8.5) * this.zoom }
 
   private ctx(): SceneCtx {
     const { width: w, height: h } = this.app.screen
-    return { w, h, dpr: this.app.renderer.resolution, u: this.unit, baseY: this.baseY, cx: this.cx, squash: this.view.squash, ring: this.view.ring }
+    return { w, h, dpr: this.app.renderer.resolution, u: this.unit, baseY: this.baseY, cx: this.cx }
   }
 
   /** Switch backdrop/ambience without recreating the Pixi app. */
@@ -215,30 +199,6 @@ export class FireScene {
     if (id === this.sceneId) return
     this.sceneId = id
     if (this.app.renderer) this.layout()
-  }
-
-  /** Switch the camera shot (frontal, tree, aerial...). */
-  setView(id: ViewId) {
-    if (id === this.viewId) return
-    this.viewId = id
-    if (this.app.renderer) this.layout()
-  }
-
-  /** Dev: draw the companion spots. */
-  setDebugMarks(on: boolean) {
-    this.showMarks = on
-    this.drawMarks()
-  }
-
-  private drawMarks() {
-    const g = this.marks
-    g.clear()
-    if (!this.showMarks) return
-    for (const [name, a] of Object.entries(this.anchors)) {
-      g.ellipse(a.x, a.y, a.size * 0.55, a.size * 0.2).stroke({ width: 2, color: name === 'pet' ? 0x7affc8 : 0xffd27a, alpha: 0.9 })
-      g.moveTo(a.x, a.y).lineTo(a.x + a.face * a.size * 0.6, a.y - a.size * 0.5).stroke({ width: 2, color: 0xffffff, alpha: 0.8 })
-      g.circle(a.x, a.y - a.size * 0.5, a.size * 0.12).stroke({ width: 2, color: 0xffffff, alpha: 0.8 })
-    }
   }
 
   /** Zoom out from the default (closest) view. Relayout is throttled while dragging. */
@@ -305,14 +265,13 @@ export class FireScene {
     const ctx = this.ctx()
     const { w, h, dpr, u, baseY: by, cx } = ctx
     const scene = SCENES[this.sceneId]
-    const view = this.view
 
     // backdrop + the same picture lit warm (additive) around the fire
     for (const c of this.bg.removeChildren()) c.destroy({ texture: true, textureSource: true })
     this.haze = null
     this.hazeFilter = null
     this.lit = null
-    const canvas = view.drawBackdrop ? view.drawBackdrop(ctx, scene, this.sceneId) : scene.drawBackdrop(ctx)
+    const canvas = scene.drawBackdrop(ctx)
     const backTex = Texture.from(canvas)
     const back = new Sprite(backTex)
     back.width = w
@@ -372,12 +331,11 @@ export class FireScene {
     this.vignette.eventMode = 'none'
     this.app.stage.addChild(this.vignette)
 
-    // props: what lies around the fire depends on the shot
+    // props
     this.destroyChildren(this.backProps)
     this.destroyChildren(this.frontProps)
     this.warm = []
-    this.anchors = view.layoutProps({ ctx, sceneId: this.sceneId, back: this.backProps, front: this.frontProps, soft: this.tex.soft, warm: this.warm, stone: STONE_PALETTE[this.sceneId] })
-    this.drawMarks()
+    this.layoutPyre(ctx)
 
     // lights
     this.flameBody.place(cx, by + u * 0.12, u)
@@ -385,14 +343,63 @@ export class FireScene {
     this.glowFloor.position.set(cx, by + u * 0.35)
     this.glowBig.position.set(cx, by - u * 0.7)
     this.glowWarm.position.set(cx, by - u * 0.4)
-    const fk = this.floorK
-    for (const d of this.coalDots) d.s.position.set(cx + gauss() * u * 0.8, by + u * rand(0.05, 0.36) * fk)
+    for (const d of this.coalDots) d.s.position.set(cx + gauss() * u * 0.7, by + u * rand(0.08, 0.32))
 
     // scene ambience
     this.destroyChildren(this.ambBack)
     this.destroyChildren(this.ambFront)
-    const layers = { back: this.ambBack, front: this.ambFront }
-    this.ambient = view.createAmbient ? view.createAmbient(ctx, layers, this.tex, this.sceneId) : scene.createAmbient(ctx, layers, this.tex)
+    this.ambient = scene.createAmbient(ctx, { back: this.ambBack, front: this.ambFront }, this.tex)
+  }
+
+  /** Tight stone ring + teepee of logs over an ash bed. */
+  private layoutPyre(ctx: SceneCtx) {
+    const { u, cx, baseY: by } = ctx
+    const kit: PropKit = { soft: this.tex.soft, warm: this.warm }
+    const back = this.backProps
+    const front = this.frontProps
+    const pal = RC.stones[this.sceneId]
+    const gy = by + u * 0.2 // ground level at the fire's centre
+
+    drawHearth(back, cx, gy, u * 1.1, u * 0.32, kit)
+
+    // stones: big, packed tight in a flattened ring; near ones overlap the wood
+    const ringX = u * 1.46
+    const ringY = u * 0.44
+    const N = 12
+    const stones: { x: number; y: number; rx: number; ry: number; front: boolean }[] = []
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2 + rand(-0.06, 0.06)
+      const depth = (Math.sin(a) + 1) / 2 // 0 = far, 1 = near
+      const sz = rand(0.9, 1.15) * (0.82 + 0.3 * depth)
+      stones.push({ x: cx + Math.cos(a) * ringX, y: gy + Math.sin(a) * ringY, rx: u * 0.34 * sz, ry: u * 0.22 * sz, front: Math.sin(a) > 0.05 })
+    }
+    stones.sort((p, q) => p.y - q.y)
+    for (const st of stones) if (!st.front) drawStone(back, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
+
+    // teepee: logs lean on a shared apex above the ash bed; none points straight at the camera
+    const apex = { x: cx, y: gy - u * 1.0 }
+    const log = (layer: Container, deg: number, th: number, reach: number, r = 1) => {
+      const a = (deg * Math.PI) / 180
+      const fx = cx + Math.cos(a) * u * 0.86 * r
+      const fy = gy + Math.sin(a) * u * 0.24 * r
+      const tx = fx + (apex.x - fx) * reach + rand(-u * 0.04, u * 0.04)
+      const ty = fy + (apex.y - fy) * reach
+      drawLog(layer, fx, fy, tx, ty, u * th, kit, { char: 0.45 })
+    }
+    log(back, 200, 0.2, 0.92)
+    log(back, 340, 0.2, 0.92)
+    log(back, 235, 0.18, 0.95, 0.85)
+    log(back, 305, 0.18, 0.95, 0.85)
+    log(front, 160, 0.24, 0.8)
+    log(front, 20, 0.24, 0.8)
+    log(front, 128, 0.16, 0.42, 0.95)
+    log(front, 58, 0.16, 0.42, 0.95)
+
+    for (const st of stones) if (st.front) drawStone(front, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
+
+    // spare sticks on the ground
+    drawStick(front, cx - u * 1.9, gy + u * 0.62, u * 0.7, u * 0.06, 0.12, kit)
+    drawStick(front, cx + u * 2.0, gy + u * 0.5, u * 0.55, u * 0.05, -0.2, kit)
   }
 
   /** Dev helper: pin the visual intensity (0..100); `null` goes back to the game state. */
@@ -432,7 +439,6 @@ export class FireScene {
     const u = this.unit
     const cx = this.cx
     const by = this.baseY
-    const sq = this.view.squash
     const sprite = this.acquire(kind)
     let p: Particle
     const phase = rand(0, 6.28)
@@ -449,14 +455,14 @@ export class FireScene {
       sprite.position.set(cx + gauss() * u * 0.45, by + u * rand(0.05, 0.14))
       p = { sprite, kind, vx: 0, vy: -u * rand(0.25, 0.5), age: 0, life: rand(0.3, 0.55), size: (u * rand(0.5, 0.8) * (0.6 + 0.5 * k)) / 96, phase }
     } else if (kind === 'smoke') {
-      sprite.position.set(cx + gauss() * u * 0.3, by - u * (1.5 + 1.8 * k) * sq)
-      p = { sprite, kind, vx: rand(-6, 12), vy: -u * rand(0.35, 0.6) * sq, age: 0, life: rand(3, 5), size: (u * rand(0.6, 1.0)) / 128, phase }
+      sprite.position.set(cx + gauss() * u * 0.3, by - u * (1.5 + 1.8 * k))
+      p = { sprite, kind, vx: rand(-6, 12), vy: -u * rand(0.35, 0.6), age: 0, life: rand(3, 5), size: (u * rand(0.6, 1.0)) / 128, phase }
     } else if (kind === 'ember') {
       sprite.position.set(cx + gauss() * u * 0.45, by - u * rand(0.0, 0.5))
-      p = { sprite, kind, vx: rand(-u * 0.35, u * 0.35), vy: -u * rand(0.1, 0.7) * sq, age: 0, life: rand(2, 4), size: rand(3, 5.5) / 128, phase }
+      p = { sprite, kind, vx: rand(-u * 0.35, u * 0.35), vy: -u * rand(0.1, 0.7), age: 0, life: rand(2, 4), size: rand(3, 5.5) / 128, phase }
     } else {
       sprite.position.set(px ?? cx + gauss() * u * 0.35, py ?? by - u * rand(0.05, 0.5))
-      p = { sprite, kind, vx: rand(-u * 0.5, u * 0.5), vy: -u * rand(1.0, 2.6) * (0.8 + 0.5 * k) * sq, age: 0, life: rand(1.4, 3.2), size: rand(3, 7) / 128, phase }
+      p = { sprite, kind, vx: rand(-u * 0.5, u * 0.5), vy: -u * rand(1.0, 2.6) * (0.8 + 0.5 * k), age: 0, life: rand(1.4, 3.2), size: rand(3, 7) / 128, phase }
     }
     sprite.scale.set(p.size)
     sprite.alpha = 0
@@ -537,10 +543,10 @@ export class FireScene {
     this.glowBig.alpha = Lg * (0.08 + 0.2 * k)
     this.glowWarm.scale.set((u * (1.6 + 2.6 * k) * flick) / 128)
     this.glowWarm.alpha = Lg * (0.14 + 0.28 * k)
-    this.glowFloor.scale.set((u * (4 + 5 * k) * flick) / 128, (u * (1.2 + 1.5 * k) * this.floorK) / 128)
+    this.glowFloor.scale.set((u * (4 + 5 * k) * flick) / 128, (u * (1.2 + 1.5 * k)) / 128)
     this.glowFloor.alpha = Lc * (0.3 + 0.4 * k)
     const coalPulse = 1 + (1 - gate) * 0.28 * Math.sin(T * 1.7)
-    this.coal.scale.set((u * 2.3 * (1 + 0.06 * Math.sin(T * 3))) / 128, (u * 0.7 * this.floorK) / 128)
+    this.coal.scale.set((u * 2.3 * (1 + 0.06 * Math.sin(T * 3))) / 128, (u * 0.7) / 128)
     this.coal.alpha = Lc * (0.45 + 0.35 * k) * (0.9 + 0.1 * Math.sin(T * 5)) * coalPulse
     for (const d of this.coalDots) {
       const v = Math.max(0, Math.sin(T * d.sp + d.ph))
@@ -562,7 +568,7 @@ export class FireScene {
       this.noiseSprite.position.set(T * u * 0.12, -T * u * 0.9)
     }
 
-    this.flameBody.update({ time: T, k, wind, alpha: Lg, squash: this.view.squash })
+    this.flameBody.update({ time: T, k, wind, alpha: Lg, squash: 1 })
 
     // ---- scene ambience ----
     this.ambient?.update({ T, dt, k, flick, wind, lit })
@@ -650,7 +656,7 @@ export class FireScene {
       } else if (p.kind === 'ember') {
         p.vy += u * 0.8 * dt
         p.vx += (Math.sin(T * 2 + p.phase) * u * 0.25 + wind * u * 1.6) * dt
-        const floor = by + u * 0.75 * Math.pow(this.floorK, 0.6)
+        const floor = by + u * 0.75
         if (s.y > floor) { s.y = floor; p.vy = 0; p.vx *= 0.9 }
         s.tint = ramp([0xffb040, 0xff5a14, 0x601805], t)
         s.alpha = Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.55 + 0.45 * Math.sin(T * 9 + p.phase * 4))

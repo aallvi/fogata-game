@@ -1,11 +1,10 @@
 import { create } from 'zustand'
-import { DEFAULT_SCENE, DEFAULT_VIEW, SCENE_IDS, VIEW_IDS, ZOOM_MAX, ZOOM_MIN, type SceneId, type ViewId } from '../game/config/renderer.config'
+import { DEFAULT_SCENE, SCENE_IDS, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
 
 const KEY = 'ember:scene'
 const ZKEY = 'ember:zoom'
-const VKEY = 'ember:view'
 
-/** `?scene=beach&view=aerial&zoom=0.7` overrides the saved choice (handy to try looks). */
+/** `?scene=beach&zoom=0.7` overrides the saved choice (handy to try looks). */
 const query = (k: string) => {
   try {
     return new URLSearchParams(location.search).get(k)
@@ -24,14 +23,6 @@ function load(): SceneId {
   }
 }
 
-function loadView(): ViewId {
-  try {
-    return pick(VIEW_IDS, query('view') ?? localStorage.getItem(VKEY), DEFAULT_VIEW)
-  } catch {
-    return DEFAULT_VIEW
-  }
-}
-
 const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 
 function loadZoom(): number {
@@ -45,11 +36,9 @@ function loadZoom(): number {
 
 interface ViewStore {
   scene: SceneId
-  view: ViewId
   /** ZOOM_MIN..ZOOM_MAX; ZOOM_MAX = closest (default view) */
   zoom: number
   setScene: (s: SceneId) => void
-  setView: (v: ViewId) => void
   setZoom: (z: number) => void
 }
 
@@ -64,15 +53,10 @@ const save = (k: string, v: string) => {
 /** Visual-only preferences (not part of the game save). */
 export const useViewStore = create<ViewStore>((set) => ({
   scene: load(),
-  view: loadView(),
   zoom: loadZoom(),
   setScene: (scene) => {
     save(KEY, scene)
     set({ scene })
-  },
-  setView: (view) => {
-    save(VKEY, view)
-    set({ view })
   },
   setZoom: (z) => {
     const zoom = clampZoom(z)
