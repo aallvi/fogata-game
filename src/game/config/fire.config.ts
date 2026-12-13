@@ -11,7 +11,10 @@ export const FIRE_CONFIG = {
   branchIntensity: 8,
   blowIntensity: 15,
   igniteIntensity: 20,
-  intensityDecayPerSecond: 0.05,
+  /** 0.02/s = 1.2 %/min: 100 → floor in ~75 min */
+  intensityDecayPerSecond: 0.02,
+  /** while fuel remains, intensity never drops below this (embers); fire only dies without fuel */
+  minBurningIntensity: 10,
   stonesToIgnite: 2,
   branchesToIgnite: 1,
   /** max fuel the player can control at level 1 (seconds) */

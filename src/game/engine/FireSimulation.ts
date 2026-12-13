@@ -15,12 +15,14 @@ export function updateFire(fire: FireState, now: number): FireState {
   if (elapsed === 0) return fire
   const fuelSeconds = Math.max(0, fire.fuelSeconds - elapsed)
   const burning = fuelSeconds > 0
+  // decays down to an ember floor; only running out of fuel puts the fire out
+  const floor = Math.min(C.minBurningIntensity, fire.intensity)
   const intensity = burning
-    ? Math.max(0, fire.intensity - elapsed * C.intensityDecayPerSecond)
+    ? Math.max(floor, fire.intensity - elapsed * C.intensityDecayPerSecond)
     : 0
-  const isBurning = burning && intensity > 0
-  // time actually lit: until fuel or intensity ran out
-  const lit = Math.min(elapsed, fire.fuelSeconds, fire.intensity / C.intensityDecayPerSecond)
+  const isBurning = burning
+  // time actually lit: until fuel ran out
+  const lit = Math.min(elapsed, fire.fuelSeconds)
   return {
     intensity,
     fuelSeconds,

@@ -84,6 +84,7 @@ export const useGameStore = create<Store>((set, get) => {
     const floats: FloatText[] = []
     if (didBurn(next)) {
       floats.push(mk(`-1 ${itemName}`, 'loss'))
+      floats.push(mk('Aún no controlas tanto fuego', 'loss'))
     } else {
       const dI = Math.round(next.fire.intensity - base.fire.intensity)
       const dF = next.fire.fuelSeconds - base.fire.fuelSeconds

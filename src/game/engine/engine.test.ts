@@ -43,6 +43,14 @@ describe('engine', () => {
     expect(g.fire.intensity).toBe(0)
   })
 
+  it('intensity decays to an ember floor but stays lit while fuel remains', () => {
+    let g = igniteGame(createGame(T0), T0)
+    g = { ...g, fire: { ...g.fire, fuelSeconds: 3 * 3600 } }
+    g = tickGame(g, T0 + 2 * 3600 * 1000)
+    expect(g.fire.isBurning).toBe(true)
+    expect(g.fire.intensity).toBe(C.minBurningIntensity)
+  })
+
   it('adds log and blow only while burning, capped at 100', () => {
     const cold = createGame(T0)
     expect(addLogToFire(cold, T0)).toBe(cold)
