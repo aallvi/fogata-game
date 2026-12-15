@@ -5,7 +5,7 @@ import { formatDuration } from '../game/engine/FireSimulation'
 import { useViewStore } from '../store/viewStore'
 import { SCENE_IDS, ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
 
-const SCENE_LABEL = { forest: 'Bosque', beach: 'Playa', hill: 'Cerro' } as const
+const SCENE_LABEL = { forest: 'Bosque', beach: 'Playa', hill: 'Cerro', city: 'Ciudad', snow: 'Montaña', desert: 'Desierto', lake: 'Lago', volcano: 'Volcán' } as const
 
 export function Settings() {
   const sound = useViewStore((s) => s.sound)

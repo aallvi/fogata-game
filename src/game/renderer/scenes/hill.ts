@@ -1,7 +1,7 @@
-import { combine, createDrifters, createGrass, createSky, drawMoon, drawStars } from './common'
-import { Container, Sprite } from 'pixi.js'
+import { combine, createDrifters, createGrass, createSky, createTwinkles, drawMoon, drawStars } from './common'
+import { Container } from 'pixi.js'
 import { makeCanvas, rand, seeded } from '../util'
-import type { Ambient, Env, SceneCtx, SceneDef, Tex } from './types'
+import type { Ambient, SceneCtx, SceneDef, Tex } from './types'
 
 const geo = (c: SceneCtx) => {
   const horizon = Math.max(c.h * 0.24, c.baseY - 2.3 * c.u)
@@ -178,17 +178,8 @@ function drawHill(ctx: SceneCtx): HTMLCanvasElement {
 
 function createTownLights(ctx: SceneCtx, parent: Container, tex: Tex): Ambient {
   const { horizon, ridge } = geo(ctx)
-  const lights = Array.from({ length: 9 }, () => {
-    const s = new Sprite(tex.soft)
-    s.anchor.set(0.5)
-    s.blendMode = 'add'
-    s.tint = Math.random() < 0.8 ? 0xffc070 : 0xb0d8ff
-    s.position.set(rand(0.1, 0.95) * ctx.w, rand(horizon + ctx.u * 0.75, ridge - ctx.u * 0.2))
-    s.scale.set(rand(5, 9) / 128)
-    parent.addChild(s)
-    return { s, ph: rand(0, 6.28), sp: rand(0.6, 2) }
-  })
-  return { update(env: Env) { for (const l of lights) l.s.alpha = 0.25 + 0.35 * Math.max(0, Math.sin(env.T * l.sp + l.ph)) } }
+  const pts = Array.from({ length: 9 }, () => ({ x: rand(0.1, 0.95) * ctx.w, y: rand(horizon + ctx.u * 0.75, ridge - ctx.u * 0.2) }))
+  return createTwinkles(parent, tex, pts, [0xffc070, 0xffc070, 0xffc070, 0xffc070, 0xb0d8ff], [5, 9])
 }
 
 export const hillScene: SceneDef = {

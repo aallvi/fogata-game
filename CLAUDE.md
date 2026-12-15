@@ -15,7 +15,7 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 ## Estructura
 - `src/game/engine`: `GameEngine` (acciones, tick, recompensas), `FireSimulation` (fuego, tope de combustible), `Experience` (niveles), `LossEvents` (eventos de pérdida), `History`. Tests `*.test.ts` al lado.
 - `src/game/config`: todo el balance (`fire`, `energy`, `xp`, `events`, `gather`, `contemplation`) + `audio` (volúmenes fuego/ambiente) + `renderer.config` (visual, escenas, zoom).
-- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props` (rocas, troncos teepee, cenizas; trazo suave con `FillGradient`), `textures`, `util`, `devTools`, `scenes/{forest,beach,hill}` (cada escena = `SceneDef`). La fogata (anillo de rocas apretado + troncos en teepee) se arma en `FireScene.layoutPyre`.
+- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props` (rocas, troncos teepee, cenizas; trazo suave con `FillGradient`), `textures`, `util`, `devTools`, `scenes/{forest,beach,hill,city,snow,desert,lake,volcano}` (cada escena = `SceneDef`), `terrain` (render CPU "voxel space" de un heightfield, una vez por layout; usado por snow/desert/lake/volcano), `noise` (perlin/fbm/ridged con seed). La fogata (anillo de rocas apretado + troncos en teepee) se arma en `FireScene.layoutPyre`.
 - `src/components`: `FireCanvas`, `Inventory` (bolsa/acciones/estado), `EnergyBar`, `XpBar`, `Settings`, `History`, `Contemplation`, `FloatingText`.
 - `src/store`: `gameStore` (estado de juego + acciones + floats/historial), `viewStore` (escena, zoom, sonido/ambiente; solo UI).
 - Sonido: switch "Sonido" apaga todo; "Ambiente" apaga solo ambiente. Nunca fuego apagado con ambiente sonando.
@@ -37,7 +37,7 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 - Recompensas de items por tiempo encendido: pasivas (incluye offline) y "watch" (pestaña visible).
 - XP por tiempo encendido y acciones; nivel L→L+1 = 200·L xp; level-up da items y energía máx.
 - Eventos de pérdida (zorro, viento, lluvia…) cada 30 min reales, menos probables si se mira el fuego; se registran en Historial.
-- Escenas: bosque, playa, cerro; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
+- Escenas: bosque, playa, cerro, ciudad, montaña, desierto, lago (aurora + reflejo), volcán; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
 
 ## Dev visual
 - Un solo encuadre frontal (los planos árbol/aéreo se eliminaron para enfocarse en el fuego).

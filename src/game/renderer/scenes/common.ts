@@ -37,6 +37,56 @@ export function drawMoon(g: CanvasRenderingContext2D, mx: number, my: number, u:
   }
 }
 
+/**
+ * Milky Way band: diffuse glow, clumpy star clouds, a dense star field and a dark
+ * dust rift wandering along its spine. (x, y) = centre, ang = tilt, len/wid in px.
+ */
+export function drawMilkyWay(g: CanvasRenderingContext2D, rnd: () => number, x: number, y: number, ang: number, len: number, wid: number, k = 1) {
+  const sr = (a: number, b: number) => a + rnd() * (b - a)
+  const gs = () => (rnd() + rnd() + rnd() - 1.5) / 1.5
+  g.save()
+  g.translate(x, y)
+  g.rotate(ang)
+  for (const [ww, a] of [[1, 0.07], [0.55, 0.09], [0.25, 0.08]] as const) {
+    const band = g.createLinearGradient(0, -wid * ww, 0, wid * ww)
+    band.addColorStop(0, 'rgba(170,175,230,0)')
+    band.addColorStop(0.5, `rgba(195,192,235,${a * k})`)
+    band.addColorStop(1, 'rgba(170,175,230,0)')
+    g.fillStyle = band
+    g.fillRect(-len / 2, -wid * ww, len, wid * ww * 2)
+  }
+  // star clouds (warmer toward the core, at +x)
+  for (let i = 0; i < 46; i++) {
+    const cx = sr(-len / 2, len / 2)
+    const cy = gs() * wid * 0.35
+    const r = wid * sr(0.15, 0.55)
+    const warm = (cx / len + 0.5) ** 2
+    const cl = g.createRadialGradient(cx, cy, 0, cx, cy, r)
+    cl.addColorStop(0, `rgba(${Math.round(200 + 40 * warm)},${Math.round(195 + 15 * warm)},${Math.round(235 - 40 * warm)},${sr(0.04, 0.09) * k})`)
+    cl.addColorStop(1, 'rgba(200,195,235,0)')
+    g.fillStyle = cl
+    g.fillRect(cx - r, cy - r, r * 2, r * 2)
+  }
+  for (let i = 0; i < 1400; i++) {
+    g.fillStyle = `rgba(235,235,255,${(0.12 + rnd() * 0.45) * k})`
+    const s = sr(0.4, 1.2)
+    g.fillRect(sr(-len / 2, len / 2), gs() * wid * 0.55, s, s)
+  }
+  // dark dust rift
+  let ry = 0
+  for (let i = 0; i < 60; i++) {
+    const cx = -len * 0.45 + (i / 60) * len * 0.8
+    ry += (rnd() - 0.5) * wid * 0.06
+    const r = wid * sr(0.06, 0.16)
+    const d = g.createRadialGradient(cx, ry, 0, cx, ry, r)
+    d.addColorStop(0, `rgba(2,3,10,${0.35 * k})`)
+    d.addColorStop(1, 'rgba(2,3,10,0)')
+    g.fillStyle = d
+    g.fillRect(cx - r, ry - r, r * 2, r * 2)
+  }
+  g.restore()
+}
+
 /** Twinkling stars + occasional shooting star over the sky area. */
 export function createSky(ctx: SceneCtx, parent: Container, tex: Tex, skyH: number, twinkles = 26): Ambient {
   const stars: { s: Sprite; ph: number; sp: number; base: number }[] = []
@@ -155,6 +205,24 @@ export function createFireflies(ctx: SceneCtx, parent: Container, tex: Tex, coun
       }
     },
   }
+}
+
+/** Soft glow points that pulse independently (distant town / street lights). */
+export function createTwinkles(
+  parent: Container, tex: Tex, pts: { x: number; y: number }[], tints: number[], px: [number, number],
+  base = 0.25, amp = 0.35,
+): Ambient {
+  const lights = pts.map((p) => {
+    const s = new Sprite(tex.soft)
+    s.anchor.set(0.5)
+    s.blendMode = 'add'
+    s.tint = tints[Math.floor(Math.random() * tints.length)]
+    s.position.set(p.x, p.y)
+    s.scale.set(rand(px[0], px[1]) / 128)
+    parent.addChild(s)
+    return { s, ph: rand(0, 6.28), sp: rand(0.6, 2) }
+  })
+  return { update(env: Env) { for (const l of lights) l.s.alpha = base + amp * Math.max(0, Math.sin(env.T * l.sp + l.ph)) } }
 }
 
 export function combine(...parts: Ambient[]): Ambient {
