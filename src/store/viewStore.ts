@@ -56,6 +56,9 @@ interface ViewStore {
   setSound: (on: boolean) => void
   setAmbient: (on: boolean) => void
   setZoom: (z: number) => void
+  /** true while a vertical action swipe is being dragged (mutes the hand over the fire) */
+  swipeDragging: boolean
+  setSwipeDragging: (on: boolean) => void
 }
 
 const save = (k: string, v: string) => {
@@ -70,6 +73,8 @@ const save = (k: string, v: string) => {
 export const useViewStore = create<ViewStore>((set) => ({
   scene: load(),
   zoom: loadZoom(),
+  swipeDragging: false,
+  setSwipeDragging: (swipeDragging) => set({ swipeDragging }),
   sound: loadFlag(SKEY),
   ambient: loadFlag(AKEY),
   setSound: (sound) => {

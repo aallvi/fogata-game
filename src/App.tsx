@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { FireCanvas } from './components/FireCanvas'
 import { Inventory } from './components/Inventory'
 import { Settings } from './components/Settings'
@@ -8,10 +8,13 @@ import { XpBar } from './components/XpBar'
 import { Contemplation } from './components/Contemplation'
 import { FloatingText } from './components/FloatingText'
 import { useGameStore } from './store/gameStore'
+import { useSwipeActions } from './components/useSwipeActions'
 import { useAudioSync } from './services/audio/useAudioSync'
 
 export default function App() {
   useAudioSync()
+  const appRef = useRef<HTMLDivElement>(null)
+  useSwipeActions(appRef)
   useEffect(() => {
     const id = setInterval(() => useGameStore.getState().tick(), 500)
     return () => clearInterval(id)
@@ -20,7 +23,7 @@ export default function App() {
   const contemplating = useGameStore((s) => s.contemplatingSince > 0)
 
   return (
-    <div className="app">
+    <div className="app" ref={appRef}>
       <FireCanvas />
       {!contemplating && (
         <>
@@ -32,7 +35,7 @@ export default function App() {
         </>
       )}
       <FloatingText />
-      <Contemplation />
+      <Contemplation key={contemplating ? 'on' : 'off'} />
     </div>
   )
 }
