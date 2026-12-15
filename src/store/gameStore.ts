@@ -28,6 +28,8 @@ interface Store extends GameState {
   contemplate: () => void
   endContemplation: () => void
   gather: () => void
+  /** short floating notice (e.g. why a swipe action can't run) */
+  notice: (text: string) => void
   ignite: () => void
   addBranch: () => void
   addLog: () => void
@@ -98,6 +100,7 @@ export const useGameStore = create<Store>((set, get) => {
   return {
   ...initial,
   floats: [],
+  notice: (text) => set({ floats: [...get().floats, mk(text, 'neutral')] }),
   dismissFloat: (id) => set({ floats: get().floats.filter((f) => f.id !== id) }),
   strikes: 0,
   lastGather: null,

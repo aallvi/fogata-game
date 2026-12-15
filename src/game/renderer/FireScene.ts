@@ -81,6 +81,8 @@ export class FireScene {
   private wind = 0
 
   // hand / finger over the fire (screen px, px/s)
+  /** true while a vertical action swipe is in progress: the hand over the fire is ignored */
+  handSuppressed = false
   private hand = { x: 0, y: 0, vx: 0, vy: 0, active: false, lastMove: 0, lastX: 0, lastY: 0 }
   private cleanup: (() => void)[] = []
 
@@ -523,7 +525,7 @@ export class FireScene {
     }
     const hSpeed = Math.hypot(hd.vx, hd.vy)
     let near = 0
-    if (hd.active) {
+    if (hd.active && !this.handSuppressed) {
       const dx = (hd.x - cx) / (u * 1.4)
       const dy = (hd.y - (by - u * 1.1)) / (u * 1.9)
       near = Math.exp(-(dx * dx + dy * dy))
