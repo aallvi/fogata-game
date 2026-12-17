@@ -1,380 +1,211 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js'
-import { RENDER_CONFIG } from '../../config/renderer.config'
-import { fbm, perlin2, ridged } from '../noise'
-import { cachedTerrain, renderTerrain, skyTop, terrainCam, terrainRes, type TerrainResult, type TerrainSpec } from '../terrain'
-import { makeCanvas, noise1, rand, seeded, smoothstep } from '../util'
-import { combine, createGrass, createSky, drawStars } from './common'
-import type { Ambient, Env, SceneCtx, SceneDef } from './types'
+import { combine, createFireflies, createGrass, createSky, drawMoon, drawStars } from './common'
+import { backdrop, clearZone, clearing, glow, ground, layer, light, pine, quadruped, rare, rocks, shape, vgrad } from './kit'
+import type { Ambient, SceneCtx, SceneDef, Tex } from './types'
+import type { Container } from 'pixi.js'
+import { rand } from '../util'
 
-/**
- * Southern lake (Patagonia-like): camp on a pebble shore, a glassy lake, dark
- * forested shores, granite needles and a glacier behind, and an aurora australis
- * rippling over everything. The lake mirrors the world exactly: a second terrain
- * pass from a camera mirrored below the water, flipped about the horizon.
- */
+/** Mountain lake: far shore with a cabin, mirror water, rowboat, jumping fish, a deer that comes to drink. */
 
-const C = RENDER_CONFIG.lake
-const camH = 0.45
-const WL = 0
-
-const N1 = perlin2(731)
-const N2 = perlin2(842)
-const N3 = perlin2(953)
-
-function height(x: number, z: number): number {
-  // pebble shore of the camp, dipping under the water a little past the fire
-  const edge = 1.25 + 0.35 * N1(x * 0.5, 0.3) + Math.max(0, Math.abs(x) - 1.2) * 0.35
-  let y = 0.12 + 0.02 * fbm(N2, x * 2, z * 2, 2) - 0.5 * smoothstep(edge - 0.4, edge + 0.6, z)
-  // far shore and headlands
-  const a = Math.abs(x) / z
-  const shore = smoothstep(0, 3, z - (12 + 4 * N1(x * 0.07, 5.5)))
-  const head = smoothstep(0.42, 0.75, a + 0.12 * N1(z * 0.15, 9.1)) * smoothstep(3, 8, z)
-  const land = Math.max(shore, head)
-  if (land > 0) {
-    // forested hills
-    y += land * (0.9 + 1.4 * (0.5 + 0.5 * fbm(N2, x * 0.18, z * 0.18, 4)))
-    // granite needles and a glacier behind
-    const m = smoothstep(17, 25, z)
-    if (m > 0) {
-      const r = ridged(N1, x * 0.11, z * 0.11, z > 30 ? 5 : 6, 2.1, 0.5)
-      const spires = Math.pow(ridged(N3, x * 0.14, z * 0.07, 4), 4)
-      const amp = Math.min(z, 30) * 0.28
-      y += m * amp * (0.25 + 0.5 * r + 0.9 * spires * smoothstep(0.05, 0.5, N2(x * 0.04, 1.7)))
-    }
-  }
-  return y
-}
-const MAXH = 21
-
-const L = (() => {
-  const v = [-0.6, 0.55, 0.25]
-  const n = Math.hypot(v[0], v[1], v[2])
-  return v.map((k) => k / n) as [number, number, number]
-})()
-const mix = (a: number, b: number, t: number) => a + (b - a) * t
-
-/** Lit by moonlight from the left plus a green wash of aurora from above. */
-function shade(o: Float32Array, x: number, z: number, y: number, nx: number, ny: number, nz: number) {
-  const ndl = nx * L[0] + ny * L[1] + nz * L[2]
-  const d = Math.max(0, Math.min(1, (ndl + 0.15) / 1.15))
-  const dd = d * d
-  const steep = 1 - ny
-  let r: number
-  let g: number
-  let b: number
-  if (z < 3) {
-    // pebbles and tussock grass at the camp
-    const grain = 1 + 0.12 * N2(x * 60, z * 120)
-    const peb = 0.75 + 0.5 * Math.abs(N3(x * 14, z * 30))
-    r = mix(14, 56, dd) * grain * peb
-    g = mix(17, 58, dd) * grain * peb
-    b = mix(22, 62, dd) * grain * peb
-  } else {
-    // forest
-    r = mix(8, 34, dd)
-    g = mix(14, 50, dd)
-    b = mix(16, 46, dd)
-    // granite above the tree line
-    const rock = smoothstep(2.2, 3.4, y + 0.6 * N3(x * 0.6, z * 0.6))
-    if (rock > 0) {
-      r = mix(r, mix(26, 112, dd), rock)
-      g = mix(g, mix(28, 116, dd), rock)
-      b = mix(b, mix(36, 128, dd), rock)
-    }
-    // snow and glacier where it is not too steep
-    const snow = smoothstep(3.8, 5, y + N3(x * 0.3, z * 0.3)) * (1 - smoothstep(0.45, 0.62, steep + 0.15 * N1(x * 1.3, z * 1.3)))
-    if (snow > 0) {
-      r = mix(r, mix(40, 176, dd), snow)
-      g = mix(g, mix(56, 204, dd), snow)
-      b = mix(b, mix(86, 214, dd), snow)
-    }
-  }
-  // aurora glow from above
-  g += ny * 10
-  b += ny * 6
-  const f = Math.min(0.8, (1 - Math.exp(-z * 0.035)) * 0.7)
-  o[0] = mix(r, 22, f)
-  o[1] = mix(g, 44, f)
-  o[2] = mix(b, 62, f)
-}
-
-interface LakeRender { main: TerrainResult; mirror: TerrainResult }
-const renders = new Map<string, LakeRender>()
-
-function terrain(ctx: SceneCtx): LakeRender {
-  const main = cachedTerrain('lake', ctx, () => renderTerrain(ctx.w, ctx.h, spec(ctx, false)))
-  const key = `${ctx.w}x${ctx.h}/${ctx.u}/${ctx.baseY}/${ctx.cx}`
-  let r = renders.get(key)
-  if (!r || r.main !== main) {
-    renders.clear()
-    r = { main, mirror: renderTerrain(ctx.w, ctx.h, spec(ctx, true)) }
-    renders.set(key, r)
-  }
-  return r
-}
-
-/**
- * Main pass: water occludes but stays transparent (the mirror image shows through).
- * Mirror pass: camera mirrored below the water; the water and the camp shore
- * (which would block the view from down there) are ignored.
- */
-function spec(ctx: SceneCtx, mirror: boolean): TerrainSpec {
-  const { horizon, focal } = terrainCam(ctx)
-  const isWater = (y: number) => y <= WL
-  return {
-    height: mirror ? (x, z) => (z < 3.5 ? WL - 1 : height(x, z)) : height,
-    shade, camH: mirror ? 2 * WL - camH : camH, horizonY: horizon, focal, cx: ctx.cx, zNear: 0.18, zFar: 80, maxH: MAXH,
-    res: terrainRes(ctx.w), ...(mirror ? { skip: isWater } : { clear: isWater }),
-  }
-}
-
-function drawSky(ctx: SceneCtx, top: number): HTMLCanvasElement {
-  const { w, h, dpr, u } = ctx
-  const { horizon } = terrainCam(ctx)
-  const c = makeCanvas(w * dpr, h * dpr)
-  const g = c.getContext('2d')!
-  g.scale(dpr, dpr)
-  const rnd = seeded(97)
-  const sk = g.createLinearGradient(0, 0, 0, horizon)
-  sk.addColorStop(0, '#01030a')
-  sk.addColorStop(0.55, '#041222')
-  sk.addColorStop(0.85, '#0a2a34')
-  sk.addColorStop(1, '#123c40')
-  g.fillStyle = sk
-  g.fillRect(0, 0, w, h)
-  drawStars(g, rnd, w, horizon, 320, 1.4)
-  // the aurora's static green glow low in the sky (the rays move in the ambience)
-  const ag = g.createLinearGradient(0, top - u * 2.2, 0, horizon)
-  ag.addColorStop(0, 'rgba(60,220,140,0)')
-  ag.addColorStop(0.6, 'rgba(60,220,140,0.16)')
-  ag.addColorStop(1, 'rgba(40,160,120,0.05)')
-  g.fillStyle = ag
-  g.fillRect(0, top - u * 2.2, w, horizon - top + u * 2.2)
-  return c
+const geo = (c: SceneCtx) => {
+  const horizon = Math.max(c.h * 0.27, c.baseY - 2.3 * c.u)
+  const shore = c.baseY - 0.5 * c.u
+  return { horizon, shore, mx: c.w * 0.72, my: Math.max(c.u * 0.8, horizon * 0.32), cabin: { x: c.w * 0.24, y: horizon } }
 }
 
 function drawLake(ctx: SceneCtx): HTMLCanvasElement {
-  const { w, h, dpr, u, baseY, cx } = ctx
-  const { horizon } = terrainCam(ctx)
-  const { main, mirror } = terrain(ctx)
-  const top = skyTop(main.skyline, 0, w).y
-  const sky = drawSky(ctx, top)
-  const c = makeCanvas(w * dpr, h * dpr)
-  const g = c.getContext('2d')!
-  g.drawImage(sky, 0, 0)
-  g.scale(dpr, dpr)
+  const { w, h, u } = ctx
+  const { horizon, shore, mx, my, cabin } = geo(ctx)
+  const { c, g, rnd, sr } = backdrop(ctx, 404)
+  const fu = Math.min(u, h / 12)
 
-  // mirror image: sky + mirrored terrain flipped about the horizon
-  const f = makeCanvas(w * dpr, h * dpr)
-  const fg = f.getContext('2d')!
-  fg.translate(0, 2 * horizon * dpr)
-  fg.scale(1, -1)
-  fg.drawImage(sky, 0, 0)
-  fg.drawImage(mirror.canvas, 0, 0, w * dpr, h * dpr)
-  // water: slightly wavy strips of the mirror image, getting choppier up close
-  const rnd = seeded(5)
-  const y0 = Math.floor(horizon)
-  for (let y = y0; y < h; y += 2) {
-    const t = (y - horizon) / Math.max(1, h - horizon)
-    const dx = Math.sin(y * 0.7 + rnd() * 0.6) * t * u * 0.04
-    g.drawImage(f, 0, y * dpr, w * dpr, 2 * dpr, dx, y, w, 2)
-  }
-  // water absorbs light; darker and greener toward the camera (Fresnel)
-  const wt = g.createLinearGradient(0, horizon, 0, h)
-  wt.addColorStop(0, 'rgba(6,16,22,0.25)')
-  wt.addColorStop(1, 'rgba(4,10,14,0.7)')
-  g.fillStyle = wt
-  g.fillRect(0, horizon, w, h - horizon)
-  // faint glints of starlight on the ripples
-  for (let i = 0; i < 160; i++) {
-    const t = Math.pow(rnd(), 1.6)
-    const y = horizon + t * (baseY - horizon)
-    g.fillStyle = `rgba(170,230,210,${0.04 + rnd() * 0.08})`
-    g.fillRect(rnd() * w, y, u * (0.05 + t * 0.3) * (0.5 + rnd()), 1)
-  }
+  vgrad(g, w, 0, horizon, ['#02050d', '#0a1a30', '#1a3550', '#2c4a5e'], h)
+  drawStars(g, rnd, w, horizon * 0.9, 190, 1.3)
+  drawMoon(g, mx, my, u * 0.85)
 
-  g.drawImage(main.canvas, 0, 0, w, h)
-
-  // ash on the pebbles
-  g.save()
-  g.translate(cx, baseY + 0.25 * u)
-  g.scale(1, 0.36)
-  const pit = g.createRadialGradient(0, 0, 0, 0, 0, u * 2.4)
-  pit.addColorStop(0, 'rgba(14,10,8,0.95)')
-  pit.addColorStop(0.55, 'rgba(22,20,18,0.55)')
-  pit.addColorStop(1, 'rgba(22,20,18,0)')
-  g.fillStyle = pit
+  // far mountains
+  g.fillStyle = '#101f30'
   g.beginPath()
-  g.arc(0, 0, u * 2.4, 0, Math.PI * 2)
+  g.moveTo(0, horizon)
+  for (let x = 0; x <= w + 8; x += 8) g.lineTo(x, horizon - u * (0.7 + 0.5 * Math.sin(x * 0.005 + 2) + 0.2 * Math.sin(x * 0.017)))
+  g.lineTo(w, horizon)
   g.fill()
-  g.restore()
 
-  // a driftwood log on the beach and a few pale pebbles
+  // water + mirrored sky
+  vgrad(g, w, horizon, shore, ['#24405a', '#122a40', '#081826'], shore + u, horizon)
+  // mirrored moon (stretched, soft)
   g.save()
-  g.translate(w * 0.84, baseY + u * 1.55)
-  g.rotate(0.12)
-  const lg = g.createLinearGradient(0, -u * 0.1, 0, u * 0.1)
-  lg.addColorStop(0, '#8a8478')
-  lg.addColorStop(0.5, '#4a4640')
-  lg.addColorStop(1, '#1a1816')
-  g.fillStyle = lg
-  // tapered, sun-bleached trunk with a broken branch and grain lines
-  g.beginPath()
-  g.moveTo(-u * 1.2, -u * 0.05)
-  g.quadraticCurveTo(-u * 0.2, -u * 0.13, u * 1.1, -u * 0.1)
-  g.quadraticCurveTo(u * 1.22, 0, u * 1.1, u * 0.1)
-  g.quadraticCurveTo(-u * 0.2, u * 0.12, -u * 1.2, u * 0.04)
-  g.closePath()
-  g.fill()
-  g.strokeStyle = '#3a3630'
-  g.lineCap = 'round'
-  g.lineWidth = u * 0.05
-  g.beginPath()
-  g.moveTo(-u * 0.3, -u * 0.08)
-  g.lineTo(-u * 0.55, -u * 0.32)
-  g.stroke()
-  g.strokeStyle = 'rgba(20,18,16,0.5)'
-  g.lineWidth = 1
-  for (const k of [-0.04, 0.02, 0.06]) {
-    g.beginPath()
-    g.moveTo(-u * 1.1, u * k)
-    g.quadraticCurveTo(0, u * (k - 0.03), u * 1.05, u * k)
-    g.stroke()
-  }
+  g.translate(mx, horizon + (horizon - my) * 0.55)
+  g.scale(0.7, 1.8)
+  glow(g, 0, 0, u * 0.6, '220,235,240', 0.5)
   g.restore()
   for (let i = 0; i < 70; i++) {
-    const x = rnd() * w
-    const y = baseY + u * 0.4 + rnd() * (h - baseY)
-    if (Math.abs(x - cx) < u * 2.2 && y < baseY + u * 1.4) continue
-    const r = u * (0.02 + rnd() * 0.05)
-    g.fillStyle = `rgba(${150 + rnd() * 50},${150 + rnd() * 50},${150 + rnd() * 40},${0.25 + rnd() * 0.3})`
-    g.beginPath()
-    g.ellipse(x, y, r, r * 0.6, 0, Math.PI, 0)
-    g.fill()
+    const t = Math.pow(rnd(), 1.3)
+    const y = horizon + t * (shore - horizon)
+    g.fillStyle = `rgba(210,230,240,${0.08 + 0.35 * (1 - t) * rnd()})`
+    g.fillRect(mx + sr(-1, 1) * u * (0.2 + 0.8 * t), y, u * (0.08 + 0.3 * t), Math.max(1, u * 0.01))
   }
+
+  // far shore pines + their reflection
+  const trees: [number, number][] = []
+  for (let x = -u * 0.2; x < w + u * 0.2; x += sr(0.1, 0.24) * u) trees.push([x, fu * sr(0.5, 1.2)])
+  for (const [x, th] of trees) pine(g, x, horizon + u * 0.04, th, '#12261f', '#0a1712', rnd, 0.24)
+  g.save()
+  g.globalAlpha = 0.35
+  g.translate(0, 2 * horizon + u * 0.08)
+  g.scale(1, -0.8)
+  for (const [x, th] of trees) pine(g, x, horizon + u * 0.04, th, '#0c1c1a', '#081412', rnd, 0.24)
+  g.restore()
+
+  // cabin on the far shore (window light is animated)
+  g.fillStyle = '#0a1410'
+  const cw = u * 0.34
+  g.fillRect(cabin.x - cw / 2, cabin.y - u * 0.2, cw, u * 0.2)
+  g.beginPath()
+  g.moveTo(cabin.x - cw * 0.62, cabin.y - u * 0.2)
+  g.lineTo(cabin.x, cabin.y - u * 0.38)
+  g.lineTo(cabin.x + cw * 0.62, cabin.y - u * 0.2)
+  g.fill()
+  g.fillRect(cabin.x + cw * 0.2, cabin.y - u * 0.42, u * 0.04, u * 0.12)
+
+  // mist on the water
+  const mist = g.createLinearGradient(0, horizon - u * 0.1, 0, horizon + u * 0.5)
+  mist.addColorStop(0, 'rgba(140,170,190,0)')
+  mist.addColorStop(0.4, 'rgba(140,170,190,0.16)')
+  mist.addColorStop(1, 'rgba(140,170,190,0)')
+  g.fillStyle = mist
+  g.fillRect(0, horizon - u * 0.1, w, u * 0.6)
+
+  // small dock on the right
+  g.fillStyle = '#120d09'
+  const dx = w * 0.8
+  const dy = shore - u * 0.05
+  g.beginPath()
+  g.moveTo(dx, dy)
+  g.lineTo(dx + u * 0.9, dy - u * 0.35)
+  g.lineTo(dx + u * 1.05, dy - u * 0.33)
+  g.lineTo(dx + u * 0.25, dy + u * 0.04)
+  g.fill()
+  for (const k of [0.25, 0.55, 0.85]) g.fillRect(dx + u * k, dy - u * (0.38 * k) - u * 0.02, u * 0.03, u * 0.2)
+
+  ground(g, ctx, ['#1c2a1c', '#102014', '#030a05'], 'rgba(160,200,210,0.2)')
+  clearing(g, ctx)
+  // reeds along the shore
+  g.strokeStyle = '#0a160e'
+  g.lineCap = 'round'
+  for (let i = 0; i < 90; i++) {
+    const x = rnd() < 0.5 ? sr(0, w * 0.3) : sr(w * 0.62, w)
+    const y = shore + sr(0.1, 0.5) * u
+    const len = u * sr(0.25, 0.6)
+    g.lineWidth = sr(0.8, 1.8)
+    g.beginPath()
+    g.moveTo(x, y)
+    g.quadraticCurveTo(x + sr(-3, 3), y - len * 0.6, x + sr(-6, 6), y - len)
+    g.stroke()
+  }
+  rocks(g, ctx, '#0a120c', [[0.06, 1.3, 0.8, 0.4], [0.9, 1.5, 0.7, 0.36]], 'rgba(120,150,150,0.12)')
   return c
 }
 
-/** Vertical gradient for one aurora ray: sharp green foot, violet fading crown. */
-let rayTex: Texture | null = null
-function auroraRay(): Texture {
-  if (rayTex) return rayTex
-  const c = makeCanvas(32, 256)
-  const g = c.getContext('2d')!
-  const v = g.createLinearGradient(0, 256, 0, 0)
-  v.addColorStop(0, 'rgba(120,255,170,0)')
-  v.addColorStop(0.06, 'rgba(140,255,180,1)')
-  v.addColorStop(0.3, 'rgba(70,230,150,0.55)')
-  v.addColorStop(0.65, 'rgba(120,120,220,0.2)')
-  v.addColorStop(1, 'rgba(190,90,200,0)')
-  g.fillStyle = v
-  g.fillRect(0, 0, 32, 256)
-  // soft sides
-  g.globalCompositeOperation = 'destination-in'
-  const hz = g.createLinearGradient(0, 0, 32, 0)
-  hz.addColorStop(0, 'rgba(0,0,0,0)')
-  hz.addColorStop(0.5, 'rgba(0,0,0,1)')
-  hz.addColorStop(1, 'rgba(0,0,0,0)')
-  g.fillStyle = hz
-  g.fillRect(0, 0, 32, 256)
-  return (rayTex = Texture.from(c))
-}
-
-/** Stencil masks: the sky above the terrain, and the open water (transparent in the main pass). */
-function buildMasks(ctx: SceneCtx) {
-  const { main } = terrain(ctx)
-  const { w } = ctx
-  const { horizon } = terrainCam(ctx)
-  const sky = new Graphics()
-  sky.moveTo(0, 0)
-  for (let x = 0; x < main.skyline.length; x++) sky.lineTo(x, main.skyline[x])
-  sky.lineTo(w, 0).closePath().fill(0xffffff)
-  // water spans per column pair, read from the main render's alpha
-  const water = new Graphics()
-  const cv = main.canvas
-  const res = cv.width / w
-  const y0 = Math.max(0, Math.floor(horizon * res))
-  const data = cv.getContext('2d', { willReadFrequently: true })!.getImageData(0, y0, cv.width, cv.height - y0).data
-  const rows = cv.height - y0
-  const step = Math.max(1, Math.round(2 * res))
-  for (let ci = 0; ci < cv.width; ci += step) {
-    let start = -1
-    for (let r = 0; r <= rows; r++) {
-      const open = r < rows && data[(r * cv.width + ci) * 4 + 3] < 128
-      if (open && start < 0) start = r
-      else if (!open && start >= 0) {
-        water.rect(ci / res, (y0 + start) / res, step / res, (r - start) / res)
-        start = -1
-      }
-    }
-  }
-  water.fill(0xffffff)
-  return { sky, water }
-}
-
-function createAurora(ctx: SceneCtx, parent: Container): Ambient {
-  const { w, u } = ctx
-  const { horizon } = terrainCam(ctx)
-  const { main } = terrain(ctx)
-  const top = skyTop(main.skyline, 0, w).y
-  const mk = buildMasks(ctx)
-  const skyBox = new Container()
-  const waterBox = new Container()
-  const skyMask = mk.sky
-  const waterMask = mk.water
-  skyBox.mask = skyMask
-  waterBox.mask = waterMask
-  parent.addChild(skyBox, skyMask, waterBox, waterMask)
-  const tex = auroraRay()
-  const baseY = top + u * 0.3
-  const n = C.rays
-  const rays = Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1)
-    const mkRay = (box: Container) => {
-      const s = new Sprite(tex)
-      s.anchor.set(0.5, 1)
-      s.blendMode = 'add'
-      box.addChild(s)
-      return s
-    }
-    return { t, s: mkRay(skyBox), r: mkRay(waterBox), len: rand(0.9, 1.7), ph: rand(0, 100), wd: rand(0.18, 0.4) }
+function createLakeLife(ctx: SceneCtx, back: Container, tex: Tex): Ambient {
+  const { u, w } = ctx
+  const { horizon, shore, mx, cabin } = geo(ctx)
+  // shimmer on the moon path
+  const glints = Array.from({ length: 18 }, () => {
+    const t = Math.pow(Math.random(), 1.3)
+    return { s: light(back, tex.soft, mx + rand(-1, 1) * u * (0.2 + 0.8 * t), horizon + t * (shore - horizon), u * (0.1 + 0.4 * t), 0xd5f0ff, 0, 5), ph: rand(0, 6.28), sp: rand(0.8, 2) }
   })
-  return {
-    update(env: Env) {
-      const T = env.T * C.speed
-      for (const ray of rays) {
-        const { t } = ray
-        // curtain: a slowly folding band across the sky
-        const x = -0.1 * w + t * 1.2 * w + Math.sin(T * 0.7 + t * 9) * u * 0.12
-        const y = baseY + Math.sin(t * 3.2 + T * 0.35) * u * 0.45 + Math.sin(t * 11 - T) * u * 0.08
-        const pulse = 0.55 + 0.45 * Math.sin(T * 1.3 - t * 7)
-        const a = C.alpha * pulse * (0.35 + 0.65 * noise1(T * 1.1 + ray.ph))
-        const hgt = u * ray.len * (0.85 + 0.3 * noise1(T * 0.7 + ray.ph * 2))
-        ray.s.position.set(x, y)
-        ray.s.scale.set((u * ray.wd) / 32, hgt / 256)
-        ray.s.alpha = a
-        // its reflection hangs upside down from the mirrored base line
-        ray.r.position.set(x, 2 * horizon - y)
-        ray.r.scale.set((u * ray.wd) / 32, -hgt / 256)
-        ray.r.alpha = a * 0.45
-      }
+  // cabin window: on, sometimes off for a while
+  const win = light(back, tex.soft, cabin.x - u * 0.05, cabin.y - u * 0.1, u * 0.14, 0xffc070, 0.9)
+  const winRef = light(back, tex.soft, cabin.x - u * 0.05, cabin.y + u * 0.18, u * 0.12, 0xffb060, 0.3, 0.6)
+  winRef.scale.y *= 2.4
+  let winOn = true
+  let winT = rand(20, 60)
+
+  // rowboat with a lantern drifting across
+  const boatL = layer(back)
+  shape(boatL, (g) => {
+    g.poly([-u * 0.3, -u * 0.04, u * 0.3, -u * 0.04, u * 0.22, u * 0.04, -u * 0.22, u * 0.04]).fill(0x0a0d10)
+    g.circle(-u * 0.05, -u * 0.12, u * 0.05).fill(0x0a0d10) // rower
+    g.rect(-u * 0.08, -u * 0.1, u * 0.06, u * 0.07).fill(0x0a0d10)
+    g.moveTo(-u * 0.05, -u * 0.08).lineTo(-u * 0.35, u * 0.06).stroke({ color: 0x0a0d10, width: 1.5 })
+  })
+  const lantern = light(boatL, tex.soft, u * 0.2, -u * 0.12, u * 0.22, 0xffb860, 1)
+  const lanternRef = light(boatL, tex.soft, u * 0.2, u * 0.12, u * 0.2, 0xffa050, 0.35, 0.5)
+  lanternRef.scale.y *= 2.5
+  boatL.visible = false
+  let bdir = 1
+  const boatY = horizon + (shore - horizon) * 0.45
+
+  // fish jump: a splash + ripple ring
+  const ring = shape(back, () => {})
+  let fx = 0
+  let fy = 0
+
+  // deer on the far shore, walks in, drinks, leaves
+  const deerG = shape(back, () => {})
+  deerG.visible = false
+  let ddir = 1
+
+  return combine(
+    {
+      update(env) {
+        for (const gl of glints) gl.s.alpha = 0.55 * Math.max(0, Math.sin(env.T * gl.sp + gl.ph)) ** 2
+        winT -= env.dt
+        if (winT <= 0) { winOn = !winOn; winT = winOn ? rand(40, 120) : rand(6, 18) }
+        const tgt = winOn ? 0.9 : 0
+        win.alpha += (tgt - win.alpha) * Math.min(1, env.dt * 4)
+        winRef.alpha = win.alpha * 0.35
+      },
     },
-  }
+    rare([40, 90], [38, 55], {
+      start() { bdir = Math.random() < 0.5 ? 1 : -1; boatL.visible = true; boatL.scale.set(bdir, 1) },
+      step(t, env) {
+        boatL.position.set(bdir === 1 ? -u + t * (w + 2 * u) : w + u - t * (w + 2 * u), boatY + Math.sin(env.T * 1.2) * u * 0.01)
+        lantern.alpha = 0.85 + 0.15 * Math.sin(env.T * 9)
+      },
+      end() { boatL.visible = false },
+    }, 12),
+    rare([12, 30], [1.6, 1.6], {
+      start() { fx = rand(w * 0.1, w * 0.9); fy = rand(horizon + u * 0.3, shore - u * 0.3) },
+      step(t) {
+        const d = 0.4 + (fy - horizon) / (shore - horizon)
+        ring.clear()
+        if (t < 0.15) ring.ellipse(fx, fy - Math.sin((t / 0.15) * Math.PI) * u * 0.15 * d, u * 0.03 * d, u * 0.015 * d).fill({ color: 0xc8dce8, alpha: 0.8 })
+        const r = t * u * 0.5 * d
+        ring.ellipse(fx, fy, r, r * 0.25).stroke({ color: 0xc8e0f0, width: 1, alpha: 0.5 * (1 - t) })
+        ring.ellipse(fx, fy, r * 0.6, r * 0.15).stroke({ color: 0xc8e0f0, width: 1, alpha: 0.4 * (1 - t) })
+      },
+      end() { ring.clear() },
+    }),
+    rare([70, 150], [26, 34], {
+      start() { ddir = Math.random() < 0.5 ? 1 : -1; deerG.visible = true; deerG.scale.set(ddir, 1) },
+      step(t, env) {
+        // walk in (0-.35), drink (.35-.7), walk out
+        const x0 = ddir === 1 ? -u * 0.4 : w + u * 0.4
+        const xs = ddir === 1 ? w * 0.42 : w * 0.6
+        const walking = t < 0.35 || t > 0.7
+        let x = xs
+        if (t < 0.35) x = x0 + (xs - x0) * (t / 0.35)
+        else if (t > 0.7) x = xs + (xs - x0) * ((t - 0.7) / 0.3)
+        deerG.position.set(x, horizon + u * 0.06)
+        quadruped(deerG, u * 0.3, u * 0.3, 0x0a1510, walking ? env.T * 7 : 0, { neck: walking ? 0.35 : -0.35, ears: true, tail: 0.05 })
+      },
+      end() { deerG.visible = false },
+    }),
+  )
 }
 
 export const lakeScene: SceneDef = {
   id: 'lake',
-  label: 'Lago',
+  label: 'Orilla del lago',
   drawBackdrop: drawLake,
   createAmbient(ctx, layers, tex) {
-    const { main } = terrain(ctx)
-    const aur = new Container()
-    layers.back.addChild(aur)
+    const { horizon, shore } = geo(ctx)
     return combine(
-      createSky(ctx, layers.back, tex, skyTop(main.skyline, 0, ctx.w).y * 0.9, 30),
-      createAurora(ctx, aur),
-      // tussock grass on the shore
-      createGrass(ctx, layers.front, 26, ctx.baseY + ctx.u * 0.9, ctx.h, [0x4a4a2a, 0x5c5a34, 0x3a3c24], [0.2, 0.4], (x, y) => Math.abs(x - ctx.cx) < ctx.u * 2.3 && y < ctx.baseY + ctx.u * 2),
+      createSky(ctx, layers.back, tex, horizon, 24),
+      createLakeLife(ctx, layers.back, tex),
+      createFireflies(ctx, layers.front, tex, 14, -0.6, 2),
+      createGrass(ctx, layers.front, 50, shore + ctx.u * 1.1, ctx.h + ctx.u * 0.1, [0x16261a, 0x1c3020, 0x0f1c12], [0.25, 0.55], clearZone(ctx)),
     )
   },
 }

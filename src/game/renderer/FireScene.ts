@@ -1,7 +1,7 @@
 import { Application, Container, DisplacementFilter, Rectangle, Sprite, Texture } from 'pixi.js'
 import type { FireState } from '../../types/Fire'
 import { effectiveIntensity } from '../engine/FireSimulation'
-import { DEFAULT_SCENE, RENDER_CONFIG as RC, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../config/renderer.config'
+import { DEFAULT_SCENE, RENDER_CONFIG as RC, SCENE_FADE_MS, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../config/renderer.config'
 import { FlameBody } from './flameShader'
 import { drawHearth, drawLog, drawStick, drawStone, type PropKit, type Warm } from './props'
 import { SCENES } from './scenes'
@@ -85,6 +85,9 @@ export class FireScene {
   handSuppressed = false
   private hand = { x: 0, y: 0, vx: 0, vy: 0, active: false, lastMove: 0, lastX: 0, lastY: 0 }
   private cleanup: (() => void)[] = []
+  private host: HTMLElement | null = null
+  private fadeEl: HTMLCanvasElement | null = null
+  private fadeTimer = 0
 
   static async create(host: HTMLElement, scene: SceneId = DEFAULT_SCENE, zoom = ZOOM_MAX): Promise<FireScene> {
     const s = new FireScene()
@@ -92,6 +95,7 @@ export class FireScene {
     s.zoom = clamp(zoom, ZOOM_MIN, ZOOM_MAX)
     await s.app.init({ preference: 'webgl', resizeTo: host, background: 0x04080f, antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true })
     host.appendChild(s.app.canvas)
+    s.host = host
     s.setup()
     return s
   }
@@ -200,7 +204,44 @@ export class FireScene {
   setScene(id: SceneId) {
     if (id === this.sceneId) return
     this.sceneId = id
-    if (this.app.renderer) this.layout()
+    if (!this.app.renderer) return
+    const snap = this.snapshot()
+    this.layout()
+    if (snap) this.fadeOut(snap)
+  }
+
+  /** Copies the current frame into a 2D canvas (null if it can't be read). */
+  private snapshot(): HTMLCanvasElement | null {
+    if (!this.host || this.reduced) return null
+    try {
+      this.app.renderer.render(this.app.stage) // same task: the GL buffer is still readable
+      const src = this.app.canvas
+      const c = document.createElement('canvas')
+      c.width = src.width
+      c.height = src.height
+      c.getContext('2d')!.drawImage(src, 0, 0)
+      return c
+    } catch {
+      return null
+    }
+  }
+
+  /** Overlays the old frame over the freshly built scene and fades it out. */
+  private fadeOut(snap: HTMLCanvasElement) {
+    this.clearFade()
+    const host = this.host!
+    const cs = this.app.canvas.style
+    snap.style.cssText = `position:absolute;inset:0;width:${cs.width || '100%'};height:${cs.height || '100%'};pointer-events:none;opacity:1;transition:opacity ${SCENE_FADE_MS}ms ease-out`
+    host.appendChild(snap)
+    this.fadeEl = snap
+    requestAnimationFrame(() => requestAnimationFrame(() => { snap.style.opacity = '0' }))
+    this.fadeTimer = window.setTimeout(() => this.clearFade(), SCENE_FADE_MS + 80)
+  }
+
+  private clearFade() {
+    window.clearTimeout(this.fadeTimer)
+    this.fadeEl?.remove()
+    this.fadeEl = null
   }
 
   /** Zoom out from the default (closest) view. Relayout is throttled while dragging. */
@@ -675,6 +716,7 @@ export class FireScene {
 
   destroy() {
     window.clearTimeout(this.resizeTimer)
+    this.clearFade()
     for (const c of this.cleanup) c()
     this.cleanup = []
     this.app.destroy(true, { children: true, texture: true })

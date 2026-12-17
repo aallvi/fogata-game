@@ -7,6 +7,7 @@ import { gameAudio } from '../services/audio/GameAudio'
 import { XP_CONFIG } from '../game/config/xp.config'
 import { maxEnergy } from '../game/engine/Experience'
 import { rollLossEvents } from '../game/engine/LossEvents'
+import { sceneLabel, unlockedAt } from '../game/engine/Scenes'
 import {
   addBranchToFire, addLogToFire, applyCardboard, didBurn, igniteGame, resolveGather, startGather, startContemplate, endContemplate, tickGame, tickItems,
 } from '../game/engine/GameEngine'
@@ -43,9 +44,13 @@ const xpFields = (n: GameState) => ({ level: n.level, experience: n.experience, 
 const LV = XP_CONFIG.levelUp
 const levelText = (level: number) =>
   `Subiste al nivel ${level}: +${LV.branches} ramas, +${LV.logs} troncos, +${LV.cardboard} cartones, +${LV.energyMaxPerLevel} energía máx`
-/** Appends one history entry per level gained between `from` and `to`. */
+const unlockText = (level: number) => unlockedAt(level).map((id) => `Desbloqueaste: ${sceneLabel(id)}`)
+/** Appends one history entry per level gained between `from` and `to`, plus one per scene unlocked. */
 const logLevels = (h: HistoryEntry[], from: GameState, to: GameState, at: number) => {
-  for (let l = from.level + 1; l <= to.level; l++) h = log(h, 'action', levelText(l), at)
+  for (let l = from.level + 1; l <= to.level; l++) {
+    h = log(h, 'action', levelText(l), at)
+    for (const t of unlockText(l)) h = log(h, 'action', t, at)
+  }
   return h
 }
 
@@ -209,6 +214,14 @@ export const useGameStore = create<Store>((set, get) => {
     }
   },
   }
+})
+
+/** Live level-ups that unlock a scene show a float (nothing on load). */
+useGameStore.subscribe((s, prev) => {
+  if (s.level <= prev.level) return
+  const texts: string[] = []
+  for (let l = prev.level + 1; l <= s.level; l++) texts.push(...unlockText(l))
+  if (texts.length) useGameStore.setState({ floats: [...s.floats, ...texts.map((t) => mk(t, 'neutral'))] })
 })
 
 let savedHistory = useGameStore.getState().history

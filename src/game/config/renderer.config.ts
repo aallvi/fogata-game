@@ -1,8 +1,7 @@
 /** Visual tuning for the Pixi renderer (not game balance). */
 
-export const SCENE_IDS = ['forest', 'beach', 'hill', 'city', 'snow', 'desert', 'lake', 'volcano'] as const
-export type SceneId = (typeof SCENE_IDS)[number]
-export const DEFAULT_SCENE: SceneId = 'forest'
+export { SCENE_IDS, DEFAULT_SCENE, type SceneId } from './scenes.config'
+import type { SceneId } from './scenes.config'
 
 export const RENDER_CONFIG = {
   flameRamp: [0xff9a2a, 0xff8a1f, 0xf0500c, 0xb02a06, 0x4a0e03],
@@ -49,54 +48,33 @@ export const RENDER_CONFIG = {
     /** tiny light dots on the far highway */
     farLights: 14,
   },
-  /** snow scene (deep in the Andes) */
-  snow: {
-    snowflakes: 55,
-    /** puffs in each wind plume blowing off the summits */
-    plume: 12,
-    /** seconds a plume puff lives */
-    plumeLife: [7, 12] as [number, number],
-    /** moonlight sparkles on the snow near the camp */
-    glints: 18,
-  },
-  /** desert scene (high desert, observatories) */
-  desert: {
-    /** seconds between laser guide star sessions */
-    laserEvery: [70, 160] as [number, number],
-    /** seconds a laser session lasts */
-    laserFor: 26,
-  },
-  /** southern lake scene (aurora australis) */
-  lake: {
-    /** vertical rays making up the aurora curtain */
-    rays: 46,
-    /** peak alpha of a ray */
-    alpha: 0.38,
-    /** time scale of the aurora motion */
-    speed: 0.35,
-  },
-  /** volcano scene (araucaria forest, active crater) */
-  volcano: {
-    /** steam puffs in the crater plume */
-    plume: 14,
-    plumeLife: [9, 15] as [number, number],
-    /** sparks thrown in each small eruption */
-    sparks: 10,
-    /** seconds between small eruptions */
-    burstEvery: [25, 70] as [number, number],
-  },
   /** stone tones per scene: shadow, mid, light, highlight */
   stones: {
     forest: [0x1c1a17, 0x3a362f, 0x5a544a, 0x847c6c],
     beach: [0x1e2124, 0x3e4448, 0x60676b, 0x8e9496],
     hill: [0x1c1a1f, 0x3a3640, 0x5a5662, 0x86828c],
     city: [0x1d1b1c, 0x3c3836, 0x5e5853, 0x8a837a],
-    snow: [0x1e2228, 0x3c434c, 0x5e6670, 0x9aa4b0],
-    desert: [0x221c18, 0x44382e, 0x6a5848, 0x9a8470],
-    lake: [0x191c1e, 0x363c40, 0x565e62, 0x88908e],
-    volcano: [0x1a1818, 0x363232, 0x55504e, 0x847c78],
-  } as Record<SceneId, [number, number, number, number]>,
+    lake: [0x1a1d1c, 0x363c3a, 0x565e5a, 0x808884],
+    wheat: [0x1e1a14, 0x3e3528, 0x625640, 0x8c7e62],
+    pier: [0x181c20, 0x343c44, 0x525c66, 0x7c8892],
+    dunes: [0x24170e, 0x4a3220, 0x6e4e34, 0x9a7454],
+    snowwood: [0x1a1e26, 0x3a404c, 0x646c7a, 0xc8d2e0],
+    rooftop: [0x1c1c1e, 0x3a3a3c, 0x5c5c5e, 0x88888a],
+    cave: [0x161210, 0x2e2620, 0x4a3e34, 0x6e6052],
+    mistwood: [0x141a14, 0x2c3a2a, 0x4a5c44, 0x6e8064],
+    island: [0x161618, 0x2e2e32, 0x4c4a4e, 0x7a7672],
+    tundra: [0x1a1e26, 0x383e4a, 0x5a6272, 0xb8c4d4],
+    station: [0x1a1816, 0x363230, 0x56504a, 0x7e7670],
+    saltflat: [0x26262c, 0x4a4a52, 0x76767e, 0xb0b0b8],
+    volcano: [0x120c0c, 0x2a1e1c, 0x44302c, 0x6a4a40],
+    ruins: [0x22201e, 0x46423e, 0x6e6a64, 0xa09a90],
+    fungi: [0x1a1420, 0x342a3e, 0x544660, 0x7c6a8a],
+    summit: [0x1a1a20, 0x383a42, 0x5c5e68, 0x8a8c96],
+  } satisfies Record<SceneId, [number, number, number, number]> as Record<SceneId, [number, number, number, number]>,
 }
+
+/** Cross-fade duration (ms) when the scene changes. */
+export const SCENE_FADE_MS = 300
 
 /** Camera zoom: 1 = closest (default view), lower = farther away. */
 export const ZOOM_MAX = 1

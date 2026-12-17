@@ -13,9 +13,9 @@ Juego casual/cozy de mantener una fogata. Webapp (React + TS + Vite + PixiJS), m
 React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxlint, gh-pages.
 
 ## Estructura
-- `src/game/engine`: `GameEngine` (acciones, tick, recompensas), `FireSimulation` (fuego, tope de combustible), `Experience` (niveles), `LossEvents` (eventos de pérdida), `History`. Tests `*.test.ts` al lado.
+- `src/game/engine`: `GameEngine` (acciones, tick, recompensas), `FireSimulation` (fuego, tope de combustible), `Experience` (niveles), `LossEvents` (eventos de pérdida), `History`, `Scenes` (desbloqueo/vecinos). Tests `*.test.ts` al lado.
 - `src/game/config`: todo el balance (`fire`, `energy`, `xp`, `events`, `gather`, `contemplation`) + `audio` (volúmenes fuego/ambiente) + `renderer.config` (visual, escenas, zoom).
-- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props` (rocas, troncos teepee, cenizas; trazo suave con `FillGradient`), `textures`, `util`, `devTools`, `scenes/{forest,beach,hill,city,snow,desert,lake,volcano}` (cada escena = `SceneDef`), `terrain` (render CPU "voxel space" de un heightfield, una vez por layout; usado por snow/desert/lake/volcano), `noise` (perlin/fbm/ridged con seed). La fogata (anillo de rocas apretado + troncos en teepee) se arma en `FireScene.layoutPyre`.
+- `src/game/renderer`: `FireScene` (Pixi), `flameShader` (cuerpo del fuego = shader GLSL procedural), `props` (rocas, troncos teepee, cenizas; trazo suave con `FillGradient`), `textures`, `util`, `devTools`, `scenes/*` (20 escenas, cada una = `SceneDef`: fondo canvas 2D + ambiente Pixi con eventos raros; helpers compartidos en `scenes/common` y `scenes/kit` (`rare()` = evento con espera/duración aleatoria); `scenes.smoke.test` corre cada ambiente 10 min simulados). La fogata (anillo de rocas apretado + troncos en teepee) se arma en `FireScene.layoutPyre`.
 - `src/components`: `FireCanvas`, `Inventory` (bolsa/acciones/estado), `EnergyBar`, `XpBar`, `Settings`, `History`, `Contemplation`, `FloatingText`.
 - `src/store`: `gameStore` (estado de juego + acciones + floats/historial), `viewStore` (escena, zoom, sonido/ambiente; solo UI).
 - Sonido: switch "Sonido" apaga todo; "Ambiente" apaga solo ambiente. Nunca fuego apagado con ambiente sonando.
@@ -37,12 +37,13 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 - Recompensas de items por tiempo encendido: pasivas (incluye offline) y "watch" (pestaña visible).
 - XP por tiempo encendido y acciones; nivel L→L+1 = 200·L xp; level-up da items y energía máx.
 - Eventos de pérdida (zorro, viento, lluvia…) cada 30 min reales, menos probables si se mira el fuego; se registran en Historial.
-- Escenas: bosque, playa, cerro, ciudad, montaña, desierto, lago (aurora + reflejo), volcán; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
+- Escenas (config `scenes.config`, lógica en `engine/Scenes`): 20 escenas, bosque y playa nivel 1, luego una por nivel 2–18 y "Sobre las nubes" en 20 (19 vacío); sin categorías; menú muestra solo la próxima bloqueada, resto "???"; desbloqueo derivado del nivel; vista previa (`viewStore.preview`, `sceneLevel()`) abre todas sin tocar el save; swipe horizontal cambia de escena (derecha = siguiente, sin ciclar) y selector en Settings; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
 
 ## Dev visual
 - Un solo encuadre frontal (los planos árbol/aéreo se eliminaron para enfocarse en el fuego).
 - Tonos de roca por escena en `RENDER_CONFIG.stones`.
-- Probar looks: URL `?scene=beach&fire=100&zoom=0.8` o consola `ember.help()`; teclas B escena · F intensidad forzada.
+- Probar looks: URL `?scene=beach&fire=100&zoom=0.8` o consola `ember.help()`; teclas B escena · P vista previa · F intensidad forzada.
+- Ver todas las escenas sin subir nivel: `?preview=1` (persiste; `?preview=0` o botón "Salir" en el menú). Eventos de escena seguidos: `?events=fast`.
 
 ## Comandos
 `npm run dev` | `build` | `test` | `lint` | `deploy` (gh-pages -d dist)

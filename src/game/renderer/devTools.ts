@@ -21,10 +21,11 @@ export function installDevTools(scene: FireScene) {
   const api = {
     help() {
       console.info(
-        `ember.scene('${SCENE_IDS.join("' | '")}')\nember.fire(0..100 | null)\nember.zoom(${ZOOM_MIN}..${ZOOM_MAX})\nember.state()\nTeclas: B escenario · F intensidad`,
+        `ember.scene('${SCENE_IDS.join("' | '")}')\nember.preview(true | false)  todos los escenarios abiertos\nember.fire(0..100 | null)\nember.zoom(${ZOOM_MIN}..${ZOOM_MAX})\nember.state()\nURL: ?preview=1 · ?scene=volcano&fire=100 · ?events=fast (eventos de escena seguidos)\nTeclas: B escenario · P vista previa · F intensidad`,
       )
     },
     scene: (s: (typeof SCENE_IDS)[number]) => (vs().setScene(s), s),
+    preview: (on = true) => (vs().setPreview(on), on ? 'vista previa: todos los escenarios' : 'vista previa apagada'),
     fire,
     zoom: (z: number) => (vs().setZoom(z), z),
     state: () => ({ scene: vs().scene, zoom: vs().zoom }),
@@ -38,6 +39,7 @@ export function installDevTools(scene: FireScene) {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.tagName === 'INPUT') return
     const k = e.key.toLowerCase()
     if (k === 'b') vs().setScene(next(SCENE_IDS, vs().scene))
+    else if (k === 'p') vs().setPreview(!vs().preview)
     else if (k === 'f') {
       fireIdx = (fireIdx + 1) % FIRE_STEPS.length
       scene.setDebugFire(FIRE_STEPS[fireIdx])
