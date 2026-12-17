@@ -12,9 +12,11 @@ import { FloatingText } from './components/FloatingText'
 import { useGameStore } from './store/gameStore'
 import { useSwipeActions } from './components/useSwipeActions'
 import { useAudioSync } from './services/audio/useAudioSync'
+import { useWakeLock } from './services/useWakeLock'
 
 export default function App() {
   useAudioSync()
+  useWakeLock()
   const appRef = useRef<HTMLDivElement>(null)
   useSwipeActions(appRef)
   useEffect(() => {
