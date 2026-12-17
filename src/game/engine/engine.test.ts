@@ -113,7 +113,7 @@ describe('rewards', () => {
     }
     return cur
   }
-  const start = () => igniteGame(createGame(T0), T0)
+  const start = () => igniteGame({ ...createGame(T0), level: 50 }, T0) // high level: no level-up item rewards mixed in
 
   it('passive: lit fire grants branch every 30 min and log every 60 min', () => {
     const g = lit(start(), 3600, false)

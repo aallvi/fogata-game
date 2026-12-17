@@ -8,14 +8,14 @@ const T0 = 1_000_000
 
 describe('experience', () => {
   it('curve is baseXp * level', () => {
-    expect(xpToNext(1)).toBe(200)
-    expect(xpToNext(2)).toBe(400)
-    expect(xpToNext(10)).toBe(2000)
+    expect(xpToNext(1)).toBe(100)
+    expect(xpToNext(2)).toBe(200)
+    expect(xpToNext(10)).toBe(1000)
   })
 
   it('level up grants items and energy, keeps remainder', () => {
     const g = createGame(T0)
-    const n = addExperience({ ...g, energy: 5 }, 250)
+    const n = addExperience({ ...g, energy: 5 }, 150)
     expect(n.level).toBe(2)
     expect(n.experience).toBe(50)
     expect(n.inventory.branches).toBe(g.inventory.branches + X.levelUp.branches)
@@ -27,7 +27,7 @@ describe('experience', () => {
 
   it('multiple levels at once grant rewards for each', () => {
     const g = createGame(T0)
-    const n = addExperience(g, 200 + 400 + 10) // levels 1 and 2 done
+    const n = addExperience(g, 100 + 200 + 10) // levels 1 and 2 done
     expect(n.level).toBe(3)
     expect(n.experience).toBe(10)
     expect(n.inventory.logs).toBe(g.inventory.logs + 2 * X.levelUp.logs)
