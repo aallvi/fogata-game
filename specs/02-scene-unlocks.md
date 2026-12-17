@@ -11,7 +11,7 @@
 - Eliminar las escenas `snow`, `desert`, `lake`, `volcano` y el código que solo ellas usan (`terrain.ts`, `noise.ts`), con sus entradas en config (`SCENE_IDS`, `stones`, etiquetas), `scenes/index.ts`, `devTools` y `Settings`.
 - Nueva config de desbloqueo: bosque y playa (nivel 1), cerro (nivel 3), ciudad (nivel 4).
 - El desbloqueo se deriva del nivel actual (sin lista guardada): `level >= unlockLevel`. Niveles superiores a 4 no desbloquean nada nuevo.
-- Swipe horizontal sobre la escena: derecha = siguiente, izquierda = anterior, en orden bosque → playa → cerro → ciudad.
+- Swipe horizontal sobre la escena: izquierda = siguiente, derecha = anterior, en orden bosque → playa → cerro → ciudad.
 - Bordes: no cicla. Si la siguiente está bloqueada, aviso "Cerro: nivel 3"; en los extremos no ocurre nada.
 - Selector de escenario en Settings (el existente, `scene-picker`) mostrando todas las escenas; las bloqueadas con 🔒 y "Nivel N", no seleccionables.
 - Fundido corto (~300 ms) al cambiar de escena, por swipe o menú.
@@ -50,7 +50,7 @@ La escena elegida sigue persistiendo en `ember:scene` (`viewStore`, solo UI); un
 3. Hacer que `viewStore` valide la escena contra el nivel: `setScene` rechaza bloqueadas; la carga inicial y `?scene=` aplican `resolveScene` con el nivel del `gameStore`. Reaplicar si el nivel cambia.
 4. Settings: selector con las 4 escenas, bloqueadas con 🔒 y "Nivel N", deshabilitadas.
 5. Fundido corto al cambiar de escena en `FireScene`/`FireCanvas` (la nueva se arma y se funde sobre la actual).
-6. Extender `classifySwipe` (en `Gesture.ts`) para gestos horizontales y `useSwipeActions` para despacharlos: derecha → siguiente, izquierda → anterior; aviso si bloqueada; ignorado durante contemplación; la mano se silencia igual que en el swipe vertical. Tests de clasificación horizontal.
+6. Extender `classifySwipe` (en `Gesture.ts`) para gestos horizontales y `useSwipeActions` para despacharlos: izquierda → siguiente, derecha → anterior; aviso si bloqueada; ignorado durante contemplación; la mano se silencia igual que en el swipe vertical. Tests de clasificación horizontal.
 7. Aviso de desbloqueo al subir de nivel en `gameStore` (float + Historial) cuando un nivel ganado coincide con `unlockLevel`.
 8. Verificación manual (móvil/emulación táctil) y `npm run lint && npm test && npm run build`.
 
@@ -59,8 +59,8 @@ La escena elegida sigue persistiendo en `ember:scene` (`viewStore`, solo UI); un
 - [ ] Solo existen las escenas bosque, playa, cerro y ciudad; `terrain.ts`, `noise.ts` y las otras 4 escenas no están en el repo y el build pasa.
 - [ ] Con nivel 1 solo se pueden elegir bosque y playa; cerro y ciudad se ven bloqueadas con su nivel requerido.
 - [ ] Con nivel 3 se desbloquea el cerro; con nivel 4, la ciudad; subir a niveles > 4 no cambia nada.
-- [ ] Swipe horizontal a la derecha (≥80 px, casi horizontal) avanza a la siguiente escena desbloqueada; a la izquierda retrocede.
-- [ ] Swipe derecha con la siguiente bloqueada no cambia de escena y muestra el aviso con el nivel requerido; en los extremos no cambia ni cicla.
+- [ ] Swipe horizontal a la izquierda (≥80 px, casi horizontal) avanza a la siguiente escena desbloqueada; a la derecha retrocede.
+- [ ] Swipe izquierda con la siguiente bloqueada no cambia de escena y muestra el aviso con el nivel requerido; en los extremos no cambia ni cicla.
 - [ ] El swipe horizontal no hace nada durante la contemplación.
 - [ ] El cambio de escena (swipe o selector) se hace con fundido corto, sin parpadeo ni escena en blanco.
 - [ ] Una escena guardada en `ember:scene` que es eliminada o está bloqueada carga bosque.
@@ -75,7 +75,7 @@ La escena elegida sigue persistiendo en `ember:scene` (`viewStore`, solo UI); un
 - **Bordes sin ciclar + aviso** si la siguiente está bloqueada. Descartado: ciclar (pierde la noción de progresión) y fallar en silencio.
 - **Selector existente en Settings con candados** como "mini menú". Descartado: ocultar bloqueadas (no se ve qué viene) y un menú flotante nuevo (más UI sobre la fogata).
 - **Fundido corto + aviso de desbloqueo.** Descartado: corte directo.
-- **Dirección:** derecha = avanzar, izquierda = volver, según el movimiento del dedo (definido por el usuario).
+- **Dirección:** izquierda = avanzar, derecha = volver, según el movimiento del dedo (invertido a pedido del usuario tras la primera versión).
 - **Sin cambio de escena durante la contemplación** (pantalla limpia); supuesto por consistencia con el estado actual, ajustable.
 - **Sin avisos retroactivos** al cargar con nivel alto; solo al subir de nivel en vivo.
 

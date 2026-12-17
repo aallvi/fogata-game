@@ -1,4 +1,4 @@
-/** Vertical swipe actions (down = contemplate, up = gather). The scene does not move. */
+/** Swipe gestures: vertical = actions (down = contemplate, up = gather), horizontal = change scene. Same thresholds for both axes. */
 export const SWIPE = {
   /** vertical px to trigger */
   minDistance: 80,

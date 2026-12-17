@@ -1,11 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { SWIPE } from '../game/config/gesture.config'
 import { blockReason, classifySwipe, swipeAction } from '../game/engine/Gesture'
+import { sceneSwipe } from '../game/engine/Scenes'
 import { useGameStore } from '../store/gameStore'
-import { useViewStore } from '../store/viewStore'
+import { sceneLevel, useViewStore } from '../store/viewStore'
 
 /**
- * Vertical swipes on the scene: down = contemplate, up = gather (or leave contemplation). The scene stays still. Only gestures that start on the canvas count,
+ * Swipes on the scene: down = contemplate, up = gather (or leave contemplation); left/right = next/previous scene (ignored while contemplating). The scene stays still. Only gestures that start on the canvas count,
  * so buttons and panels keep working; two-finger gestures (pinch zoom) are ignored.
  */
 export function useSwipeActions(root: RefObject<HTMLElement | null>) {
@@ -40,7 +41,7 @@ export function useSwipeActions(root: RefObject<HTMLElement | null>) {
       const dx = e.clientX - s.x0
       const dy = e.clientY - s.y0
       if (!s.dragging) {
-        if (Math.abs(dy) < SWIPE.dragStart || Math.abs(dy) < Math.abs(dx)) return
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE.dragStart) return
         s.dragging = true
         useViewStore.getState().setSwipeDragging(true)
       }
@@ -52,6 +53,16 @@ export function useSwipeActions(root: RefObject<HTMLElement | null>) {
       reset()
       if (!dir) return
       const store = useGameStore.getState()
+      if (dir === 'left' || dir === 'right') {
+        if (store.contemplatingSince > 0) return
+        const view = useViewStore.getState()
+        const res = sceneSwipe(view.scene, dir, sceneLevel(store.level, view.preview))
+        if (!res) return
+        if (res.kind === 'locked') store.notice(`${res.label}: nivel ${res.level}`)
+        else view.setScene(res.scene)
+        return
+      }
+      if (store.gatherEndsAt > 0) return // ya recolectando: ignorar en silencio
       const action = swipeAction(dir, store)
       const reason = blockReason(action, store)
       if (reason) store.notice(reason)

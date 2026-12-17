@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { FireCanvas } from './components/FireCanvas'
 import { Inventory } from './components/Inventory'
 import { Settings } from './components/Settings'
+import { SceneMenu } from './components/SceneMenu'
+import { SceneTitle } from './components/SceneTitle'
 import { History } from './components/History'
 import { EnergyBar } from './components/EnergyBar'
 import { XpBar } from './components/XpBar'
@@ -21,9 +23,10 @@ export default function App() {
   }, [])
 
   const contemplating = useGameStore((s) => s.contemplatingSince > 0)
+  const gathering = useGameStore((s) => s.gatherEndsAt > 0)
 
   return (
-    <div className="app" ref={appRef}>
+    <div className={`app${gathering ? ' gathering' : ''}`} ref={appRef}>
       <FireCanvas />
       {!contemplating && (
         <>
@@ -31,9 +34,12 @@ export default function App() {
           <EnergyBar />
           <XpBar />
           <Settings />
+          <SceneMenu />
           <History />
         </>
       )}
+      {gathering && <div className="contemplating-text" role="status">recolectando recursos</div>}
+      <SceneTitle />
       <FloatingText />
       <Contemplation key={contemplating ? 'on' : 'off'} />
     </div>

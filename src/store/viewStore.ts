@@ -1,5 +1,7 @@
 import { create } from 'zustand'
-import { DEFAULT_SCENE, SCENE_IDS, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
+import { DEFAULT_SCENE, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
+import { isUnlocked, resolveScene } from '../game/engine/Scenes'
+import { useGameStore } from './gameStore'
 
 const KEY = 'ember:scene'
 const ZKEY = 'ember:zoom'
@@ -15,11 +17,26 @@ const query = (k: string) => {
   }
 }
 
-const pick = <T extends string>(ids: readonly T[], v: string | null, fallback: T): T => (ids as readonly string[]).includes(v ?? '') ? (v as T) : fallback
+const PKEY = 'ember:preview'
+
+/** Preview mode: every scene open regardless of level (`?preview=1` / `?preview=0`, `ember.preview()`, key P). Not part of the save. */
+function loadPreview(): boolean {
+  try {
+    const q = query('preview')
+    if (q !== null) localStorage.setItem(PKEY, q === '0' ? '0' : '1')
+    return localStorage.getItem(PKEY) === '1'
+  } catch {
+    return false
+  }
+}
+const initialPreview = loadPreview()
+
+/** Level used for scene unlocks: the real one, or everything while previewing. */
+export const sceneLevel = (level: number, preview = useViewStore.getState().preview): number => (preview ? Infinity : level)
 
 function load(): SceneId {
   try {
-    return pick(SCENE_IDS, query('scene') ?? localStorage.getItem(KEY), DEFAULT_SCENE)
+    return resolveScene(query('scene') ?? localStorage.getItem(KEY), sceneLevel(useGameStore.getState().level, initialPreview))
   } catch {
     return DEFAULT_SCENE
   }
@@ -52,6 +69,9 @@ interface ViewStore {
   sound: boolean
   /** ambient layer; only audible while sound is on (fire can never be muted alone) */
   ambient: boolean
+  /** all scenes open (preview, not saved in the game) */
+  preview: boolean
+  setPreview: (on: boolean) => void
   setScene: (s: SceneId) => void
   setSound: (on: boolean) => void
   setAmbient: (on: boolean) => void
@@ -72,6 +92,12 @@ const save = (k: string, v: string) => {
 /** Visual-only preferences (not part of the game save). */
 export const useViewStore = create<ViewStore>((set) => ({
   scene: load(),
+  preview: initialPreview,
+  setPreview: (preview) => {
+    save(PKEY, preview ? '1' : '0')
+    set({ preview })
+    if (!isUnlocked(useViewStore.getState().scene, sceneLevel(useGameStore.getState().level, preview))) set({ scene: DEFAULT_SCENE })
+  },
   zoom: loadZoom(),
   swipeDragging: false,
   setSwipeDragging: (swipeDragging) => set({ swipeDragging }),
@@ -95,3 +121,10 @@ export const useViewStore = create<ViewStore>((set) => ({
     set({ zoom })
   },
 }))
+
+/** Re-validates the scene if the level changes (e.g. a reset save). */
+useGameStore.subscribe((g, prev) => {
+  if (g.level === prev.level) return
+  const cur = useViewStore.getState().scene
+  if (!isUnlocked(cur, sceneLevel(g.level))) useViewStore.setState({ scene: DEFAULT_SCENE })
+})

@@ -3,9 +3,8 @@ import { gameAudio } from '../services/audio/GameAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
 import { useViewStore } from '../store/viewStore'
-import { SCENE_IDS, ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
+import { ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
 
-const SCENE_LABEL = { forest: 'Bosque', beach: 'Playa', hill: 'Cerro', city: 'Ciudad', snow: 'Montaña', desert: 'Desierto', lake: 'Lago', volcano: 'Volcán' } as const
 
 export function Settings() {
   const sound = useViewStore((s) => s.sound)
@@ -15,8 +14,6 @@ export function Settings() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const fire = useGameStore((s) => s.fire)
-  const scene = useViewStore((s) => s.scene)
-  const setScene = useViewStore((s) => s.setScene)
   const zoom = useViewStore((s) => s.zoom)
   const setZoom = useViewStore((s) => s.setZoom)
 
@@ -60,14 +57,6 @@ export function Settings() {
             <span>Ambiente</span>
             <i className={`switch${ambientOn ? ' on' : ''}`} />
           </button>
-          <h3>Escenario</h3>
-          <div className="scene-picker" role="radiogroup" aria-label="Escenario">
-            {SCENE_IDS.map((id) => (
-              <button key={id} role="radio" aria-checked={scene === id} className={`scene-opt${scene === id ? ' on' : ''}`} onClick={() => setScene(id)}>
-                {SCENE_LABEL[id]}
-              </button>
-            ))}
-          </div>
           <div className="timer">
             <span>Distancia</span>
             <input className="zoom-range" type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} aria-label="Distancia de la cámara" style={{ direction: 'rtl' }} />
