@@ -1,13 +1,13 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6; font-family: system-ui, sans-serif; }
-.app { position: relative; height: 100%; overflow: hidden; }
+.app { position: fixed; inset: 0; overflow: hidden; }
 .fire-canvas { position: absolute; inset: 0; }
 .fire-canvas canvas { display: block; }
 .hud { position: absolute; left: 14px; right: 150px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: flex-end; min-height: 72px; }
 .inventory { display: flex; gap: 14px; font-size: 14px; opacity: .9; flex-wrap: wrap; justify-content: center; }
 
 .settings { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px; z-index: 2; }
-.sound-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 0; background: rgba(0,0,0,.4); color: #d8c89a; cursor: pointer; }
+.sound-toggle { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border-radius: 10px; border: 1px solid rgba(190,170,120,.28); background: rgba(10,16,12,.82); backdrop-filter: blur(6px); color: #d8c89a; cursor: pointer; }
 .sound-toggle svg { width: 20px; height: 20px; }
 .btn {background: #d9622b; color: #fff; border: 0; border-radius: 8px; padding: 12px 28px; font-size: 16px; cursor: pointer; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
