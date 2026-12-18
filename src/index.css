@@ -76,7 +76,7 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .history .h-loss span { color: #e8907a; }
 @keyframes h-in { from { opacity: 0; transform: translateY(-4px); } }
 .history-wrap { position: absolute; top: calc(22px + env(safe-area-inset-top)); right: 60px; z-index: 2; }
-.history-btn { position: relative; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 10px; background: rgba(0,0,0,.4); color: #d8c89a; cursor: pointer; }
+.history-btn { position: relative; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border: 1px solid rgba(220,200,140,.5); border-radius: 10px; background: rgba(10,16,12,.92); backdrop-filter: blur(6px); color: #f4e7bf; cursor: pointer; }
 .history-btn svg { width: 20px; height: 20px; }
 .history-dot { position: absolute; top: 8px; right: 9px; width: 8px; height: 8px; border-radius: 50%; background: #ff8a1f; box-shadow: 0 0 6px rgba(255,140,40,.8); }
 .history-wrap .history { top: 48px; right: -48px; }
