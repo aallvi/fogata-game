@@ -30,7 +30,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,jpg,jpeg,webp,mp3,ogg,wav,woff2}'],
         navigateFallback: '/fogata-game/index.html',
-        navigateFallbackDenylist: [/landing\.html$/],
+        navigateFallbackDenylist: [/(landing|promo)\.html$/],
       },
     }),
   ],
