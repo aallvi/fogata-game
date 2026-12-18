@@ -79,3 +79,5 @@ export const SCENE_FADE_MS = 300
 /** Camera zoom: 1 = closest (default view), lower = farther away. */
 export const ZOOM_MAX = 1
 export const ZOOM_MIN = 0.4
+/** Starting zoom for new players (no saved choice). */
+export const ZOOM_DEFAULT = 0.8

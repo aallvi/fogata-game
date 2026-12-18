@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { DEFAULT_SCENE, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
+import { DEFAULT_SCENE, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
 import { isUnlocked, resolveScene } from '../game/engine/Scenes'
 import { useGameStore } from './gameStore'
 
@@ -47,9 +47,9 @@ const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z))
 function loadZoom(): number {
   try {
     const v = parseFloat(query('zoom') ?? localStorage.getItem(ZKEY) ?? '')
-    return Number.isFinite(v) ? clampZoom(v) : ZOOM_MAX
+    return Number.isFinite(v) ? clampZoom(v) : ZOOM_DEFAULT
   } catch {
-    return ZOOM_MAX
+    return ZOOM_DEFAULT
   }
 }
 
