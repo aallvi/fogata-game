@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#070b14" />
+<title>Ember — Mantén viva la fogata</title>
+<meta name="description" content="Un juego cozy para mantener una fogata encendida. 20 escenas, sin cuentas, funciona sin conexión." />
+<meta property="og:title" content="Ember — Mantén viva la fogata" />
+<meta property="og:description" content="Un juego cozy para mantener una fogata encendida. Instálalo gratis en tu celular." />
+<meta property="og:image" content="pwa-512.png" />
+<link rel="icon" type="image/svg+xml" href="favicon.svg" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; background: #070b14; color: #f3e9dc; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  body { min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 32px 24px calc(32px + env(safe-area-inset-bottom)); background: radial-gradient(ellipse 80% 50% at 50% 38%, rgba(255,120,40,.28), transparent 70%), #070b14; }
+  .logo { width: 128px; height: 128px; border-radius: 28px; box-shadow: 0 0 80px 10px rgba(255,130,50,.45); animation: glow 3.2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 110px 22px rgba(255,150,60,.6); } }
+  h1 { margin: 28px 0 6px; font-size: 40px; letter-spacing: .02em; }
+  .tag { margin: 0 0 24px; font-size: 18px; opacity: .8; }
+  ul { list-style: none; padding: 0; margin: 0 0 32px; max-width: 320px; font-size: 15px; line-height: 1.9; opacity: .85; }
+  .cta { display: inline-block; padding: 15px 44px; border: 0; border-radius: 999px; background: #ff8a3d; color: #1a0e05; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; box-shadow: 0 6px 30px rgba(255,138,61,.4); text-decoration: none; }
+  .cta:active { transform: scale(.97); }
+  .play { margin-top: 18px; color: #f3e9dc; opacity: .7; font-size: 14px; }
+  .guide { display: none; margin-top: 24px; padding: 14px 18px; max-width: 320px; border-radius: 14px; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); text-align: left; font-size: 14px; line-height: 1.7; }
+  .guide.show { display: block; }
+  .guide ol { margin: 6px 0 0; padding-left: 20px; }
+  .done { display: none; opacity: .8; }
+</style>
+</head>
+<body>
+  <img class="logo" src="pwa-512.png" alt="Ember" />
+  <h1>Ember</h1>
+  <p class="tag">Mantén viva la fogata.</p>
+  <ul>
+    <li>🔥 Una fogata hecha con cariño</li>
+    <li>🌲 20 escenas por descubrir</li>
+    <li>🌙 Sin cuentas, sin anuncios, sin conexión</li>
+  </ul>
+  <button class="cta" id="install">Instalar gratis</button>
+  <a class="play" id="play" href="./">Jugar en el navegador</a>
+  <div class="guide" id="guide">
+    <b>Instalar en iPhone</b>
+    <ol>
+      <li>Toca <b>Compartir</b> (□↑) en Safari</li>
+      <li>Elige <b>Añadir a pantalla de inicio</b></li>
+      <li>Toca <b>Añadir</b></li>
+    </ol>
+  </div>
+  <p class="done" id="done">Ya está instalada 🔥</p>
+<script>
+  var deferred = null
+  var btn = document.getElementById('install')
+  var guide = document.getElementById('guide')
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.userAgent.indexOf('Mac') > -1 && navigator.maxTouchPoints > 1)
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+  if (standalone) location.replace('./')
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e })
+  window.addEventListener('appinstalled', function () {
+    btn.style.display = 'none'
+    document.getElementById('done').style.display = 'block'
+  })
+  btn.addEventListener('click', function () {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null }) }
+    else if (ios) guide.classList.toggle('show')
+    else location.href = './' // browsers without install support: just play
+  })
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { gameAudio } from '../services/audio/GameAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
 import { useViewStore } from '../store/viewStore'
+import { InstallButton } from './InstallButton'
 import { ZOOM_MAX, ZOOM_MIN } from '../game/config/renderer.config'
 
 
@@ -61,6 +62,7 @@ export function Settings() {
             <span>Distancia</span>
             <input className="zoom-range" type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} aria-label="Distancia de la cámara" style={{ direction: 'rtl' }} />
           </div>
+          <InstallButton />
           <h3>Fogata</h3>
           <div className="timer main">
             <span>Encendida</span>

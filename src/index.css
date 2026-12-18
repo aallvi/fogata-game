@@ -176,3 +176,10 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 
 /* recolectando: solo fuego + frase + barra */
 .app.gathering > *:not(.fire-canvas):not(.gather-progress):not(.contemplating-text) { display: none !important; }
+
+.setting-row.install b { font-size: 15px; opacity: .8; }
+.install-guide { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.55); }
+.install-card { width: 100%; max-width: 340px; padding: 16px 18px; border-radius: 14px; background: rgba(10,16,12,.95); border: 1px solid rgba(255,255,255,.14); }
+.install-card h3 { margin: 0 0 8px; font-size: 15px; }
+.install-card ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.install-card button { width: 100%; padding: 9px; border: 0; border-radius: 9px; background: #ff8a3d; color: #1a0e05; font: inherit; font-weight: 600; cursor: pointer; }
