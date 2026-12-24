@@ -36,7 +36,7 @@ export function Inventory() {
   const lastGatherAt = useGameStore((s) => s.lastGather?.at)
   useEffect(() => {
     const r = useGameStore.getState().lastGather
-    if (r && (r.branches > 0 || r.logs > 0)) gameAudio.playReward()
+    if (r && (r.branches > 0 || r.logs > 0 || r.embers > 0)) gameAudio.playReward()
   }, [lastGatherAt])
   const state = useGameStore()
   const { inventory, fire, ignite, addBranch, addLog, addCardboard, gather, contemplate, gatherEndsAt } = state

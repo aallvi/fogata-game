@@ -5,6 +5,7 @@ import { Settings } from './components/Settings'
 import { SceneMenu } from './components/SceneMenu'
 import { SceneTitle } from './components/SceneTitle'
 import { History } from './components/History'
+import { Shop } from './components/Shop'
 import { EnergyBar } from './components/EnergyBar'
 import { XpBar } from './components/XpBar'
 import { Contemplation } from './components/Contemplation'
@@ -37,6 +38,7 @@ export default function App() {
           <XpBar />
           <Settings />
           <SceneMenu />
+          <Shop />
           <History />
         </>
       )}

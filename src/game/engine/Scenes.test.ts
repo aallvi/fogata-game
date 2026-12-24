@@ -5,11 +5,12 @@ import { isUnlocked, neighbor, resolveScene, sceneMenu, sceneSwipe, unlockedAt, 
 describe('isUnlocked', () => {
   it('by level', () => {
     expect(isUnlocked('forest', 1)).toBe(true)
-    expect(isUnlocked('beach', 1)).toBe(true)
-    expect(isUnlocked('hill', 1)).toBe(false)
-    expect(isUnlocked('hill', 2)).toBe(true)
-    expect(isUnlocked('city', 2)).toBe(false)
-    expect(isUnlocked('city', 3)).toBe(true)
+    expect(isUnlocked('beach', 1)).toBe(false)
+    expect(isUnlocked('beach', 2)).toBe(true)
+    expect(isUnlocked('hill', 2)).toBe(false)
+    expect(isUnlocked('hill', 3)).toBe(true)
+    expect(isUnlocked('city', 3)).toBe(false)
+    expect(isUnlocked('city', 4)).toBe(true)
     expect(isUnlocked('summit', 19)).toBe(false)
     expect(isUnlocked('summit', 20)).toBe(true)
     expect(isUnlocked('city', 99)).toBe(true)
@@ -46,19 +47,21 @@ describe('neighbor', () => {
 
 describe('unlockedAt', () => {
   it('lists scenes unlocked at that exact level', () => {
-    expect(unlockedAt(2)).toEqual(['hill'])
-    expect(unlockedAt(3)).toEqual(['city'])
-    expect(unlockedAt(4)).toEqual(['lake'])
+    expect(unlockedAt(1)).toEqual(['forest'])
+    expect(unlockedAt(2)).toEqual(['beach'])
+    expect(unlockedAt(3)).toEqual(['hill'])
+    expect(unlockedAt(4)).toEqual(['city'])
     expect(unlockedAt(20)).toEqual(['summit'])
-    expect(unlockedAt(19)).toEqual([])
+    expect(unlockedAt(19)).toEqual(['fungi'])
   })
 })
 
 describe('resolveScene', () => {
   it('keeps unlocked, falls back to forest otherwise', () => {
-    expect(resolveScene('beach', 1)).toBe('beach')
+    expect(resolveScene('beach', 2)).toBe('beach')
+    expect(resolveScene('beach', 1)).toBe('forest')
     expect(resolveScene('city', 1)).toBe('forest')
-    expect(resolveScene('volcano', 16)).toBe('volcano')
+    expect(resolveScene('volcano', 17)).toBe('volcano')
     expect(resolveScene('volcano', 10)).toBe('forest')
     expect(resolveScene(null, 10)).toBe('forest')
   })
@@ -66,12 +69,12 @@ describe('resolveScene', () => {
 
 describe('sceneSwipe', () => {
   it('left = next, right = previous', () => {
-    expect(sceneSwipe('forest', 'left', 1)).toEqual({ kind: 'go', scene: 'beach' })
-    expect(sceneSwipe('beach', 'right', 1)).toEqual({ kind: 'go', scene: 'forest' })
+    expect(sceneSwipe('forest', 'left', 2)).toEqual({ kind: 'go', scene: 'beach' })
+    expect(sceneSwipe('beach', 'right', 2)).toEqual({ kind: 'go', scene: 'forest' })
   })
   it('locked neighbor gives its level', () => {
-    expect(sceneSwipe('beach', 'left', 1)).toEqual({ kind: 'locked', label: 'Cerro', level: 2 })
-    expect(sceneSwipe('hill', 'left', 2)).toEqual({ kind: 'locked', label: 'Ciudad', level: 3 })
+    expect(sceneSwipe('forest', 'left', 1)).toEqual({ kind: 'locked', label: 'Playa', level: 2 })
+    expect(sceneSwipe('beach', 'left', 2)).toEqual({ kind: 'locked', label: 'Cerro', level: 3 })
   })
   it('edges do nothing', () => {
     expect(sceneSwipe('forest', 'right', 99)).toBeNull()
@@ -82,15 +85,15 @@ describe('sceneSwipe', () => {
 describe('sceneMenu', () => {
   it('unlocked first, then locked by level; only the next locked is detailed', () => {
     const m = sceneMenu(1)
-    expect(m.slice(0, 3).map((i) => i.id)).toEqual(['forest', 'beach', 'hill'])
+    expect(m.slice(0, 2).map((i) => i.id)).toEqual(['forest', 'beach'])
     const locked = m.filter((i) => i.locked)
-    expect(locked.length).toBe(18)
-    expect(locked[0]).toMatchObject({ id: 'hill', hidden: false })
+    expect(locked.length).toBe(19)
+    expect(locked[0]).toMatchObject({ id: 'beach', hidden: false })
     expect(locked.slice(1).every((i) => i.hidden)).toBe(true)
   })
   it('everything open at a high level', () => {
     expect(sceneMenu(Infinity).every((i) => !i.locked)).toBe(true)
-    expect(unlockedCount(3)).toBe(4)
+    expect(unlockedCount(3)).toBe(3)
     expect(unlockedCount(Infinity)).toBe(20)
   })
 })

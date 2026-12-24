@@ -2,6 +2,7 @@ import type { GameState } from '../../types/Game'
 import type { HistoryEntry } from '../../types/History'
 import { createGame, tickGame } from '../../game/engine/GameEngine'
 import { maxEnergy } from '../../game/engine/Experience'
+import { parseShop } from '../../game/engine/Shop'
 
 const KEY = 'ember:save:v1'
 
@@ -9,8 +10,8 @@ const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite
 
 export function saveGame(g: GameState): void {
   try {
-    const { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy } = g
-    localStorage.setItem(KEY, JSON.stringify({ level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy }))
+    const { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop } = g
+    localStorage.setItem(KEY, JSON.stringify({ level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop }))
   } catch {
     // storage full/unavailable: ignore
   }
@@ -55,6 +56,7 @@ export function loadGame(now: number): GameState {
       contemplationStartEnergy: 0,
       contemplationXp: 0,
       contemplationXpAcc: 0,
+      shop: parseShop(d.shop),
     }
     g.energy = Math.min(maxEnergy(g.level), Math.max(0, num(d.energy, maxEnergy(g.level))))
     return tickGame(g, now) // applies offline time

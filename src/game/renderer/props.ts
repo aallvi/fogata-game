@@ -27,6 +27,18 @@ const BARKS: { dark: number; mid: number; light: number }[] = [
   { dark: 0x341c0c, mid: 0x67401f, light: 0x9e6a3a },
 ]
 
+/** Alternative woods for the big logs. */
+export type Wood = 'birch' | 'carved'
+const BIRCH = { dark: 0x4a443c, mid: 0xd2cbbd, light: 0xf4efe4 }
+const CARVED = { dark: 0x3a2410, mid: 0x8a5a2c, light: 0xc08a4c }
+
+/** Recolors the scene's stone palette for a rock skin. */
+export function rockPalette(pal: StonePalette, kind: string): StonePalette {
+  if (kind === 'dark') return pal.map((c, i) => lerpColor(c, 0x050507, i === 3 ? 0.35 : 0.5)) as StonePalette
+  if (kind === 'light') return pal.map((c) => lerpColor(c, 0xe0dcd2, 0.42)) as StonePalette
+  return pal
+}
+
 const rgba = (c: number, a: number) => `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`
 
 /** Gradient whose GPU texture is freed together with the graphics that uses it. */
@@ -51,10 +63,12 @@ const glow = (parent: Container, kit: PropKit, x: number, y: number, sx: number,
  * Log from its outer (ground) end `(x0,y0)` to its inner end `(x1,y1)`, as in a teepee.
  * `char` 0..1 = how much of the inner part is burnt; `cut` shows the sawn end at the outer side.
  */
-export function drawLog(parent: Container, x0: number, y0: number, x1: number, y1: number, th: number, kit: PropKit, o: { char?: number; cut?: boolean; seed?: number } = {}) {
+export function drawLog(parent: Container, x0: number, y0: number, x1: number, y1: number, th: number, kit: PropKit, o: { char?: number; cut?: boolean; seed?: number; wood?: Wood } = {}) {
   const r = seeded(o.seed ?? Math.floor(rand(1, 2e9)))
   const rr = (a: number, b: number) => a + r() * (b - a)
-  const bark = BARKS[Math.floor(r() * BARKS.length)]
+  const picked = BARKS[Math.floor(r() * BARKS.length)]
+  const bark = o.wood === 'birch' ? BIRCH : o.wood === 'carved' ? CARVED : picked
+  const birch = o.wood === 'birch'
   const len = Math.hypot(x1 - x0, y1 - y0)
   const ang = Math.atan2(y1 - y0, x1 - x0)
   // local frame: x from outer end (0) to inner end (len); `up` = the sign of local y that faces the sky
@@ -108,7 +122,18 @@ export function drawLog(parent: Container, x0: number, y0: number, x1: number, y
   g.poly(band(up * 0.82, up * 0.5)).fill({ color: lerpColor(bark.light, 0xd8a870, 0.35), alpha: 0.35 })
 
   // bark furrows: long broken wavy lines
-  const furrows = Math.max(3, Math.round(th / 6))
+  const furrows = birch ? 0 : Math.max(3, Math.round(th / 6))
+  if (birch) {
+    // horizontal dark lenticels, the mark of birch bark
+    const dashes = Math.max(6, Math.round(len / (th * 0.55)))
+    for (let i = 0; i < dashes; i++) {
+      const t = rr(0.04, 0.95)
+      const kx = len * t
+      const ky = mid(t) + rr(-0.8, 0.8) * half(t)
+      const dl = th * rr(0.14, 0.34)
+      g.moveTo(kx - dl / 2, ky).lineTo(kx + dl / 2, ky + rr(-1, 1) * th * 0.03).stroke({ width: Math.max(1, th * rr(0.04, 0.07)), color: 0x1e1a16, alpha: rr(0.5, 0.85), cap: 'round' })
+    }
+  }
   for (let f = 0; f < furrows; f++) {
     const v = -0.85 + (1.7 * (f + rr(0.2, 0.8))) / furrows
     let t = rr(0, 0.2)
@@ -131,6 +156,30 @@ export function drawLog(parent: Container, x0: number, y0: number, x1: number, y
     const ky = mid(t) + half(t) * rr(-0.4, 0.4)
     g.ellipse(kx, ky, th * rr(0.1, 0.14), th * rr(0.06, 0.09)).fill({ color: INK, alpha: 0.75 })
     g.ellipse(kx, ky, th * 0.14, th * 0.09).stroke({ width: 1, color: bark.light, alpha: 0.35 })
+  }
+
+  // carved runes that glow with the fire
+  if (o.wood === 'carved') {
+    const maxT = Math.min(0.62, 1 - (o.char ?? 0) - 0.08)
+    const runes = Math.max(2, Math.floor((len * (maxT - 0.14)) / (th * 1.5)))
+    for (let i = 0; i < runes; i++) {
+      const t = 0.14 + ((maxT - 0.14) * (i + rr(0.2, 0.8))) / runes
+      const kx = len * t
+      const ky = mid(t) + up * half(t) * 0.1
+      const s = Math.min(th * 0.32, half(t) * 0.55)
+      const shape = Math.floor(r() * 3)
+      const rune = () => {
+        g.moveTo(kx, ky - s).lineTo(kx, ky + s)
+        if (shape === 0) g.moveTo(kx - s * 0.7, ky - s * 0.2).lineTo(kx, ky - s).lineTo(kx + s * 0.7, ky - s * 0.2)
+        else if (shape === 1) g.moveTo(kx - s * 0.7, ky + s * 0.6).lineTo(kx, ky).lineTo(kx + s * 0.7, ky + s * 0.6)
+        else g.moveTo(kx - s * 0.6, ky - s * 0.5).lineTo(kx + s * 0.6, ky + s * 0.5)
+      }
+      rune()
+      g.stroke({ width: Math.max(1.5, th * 0.1), color: INK, alpha: 0.9, cap: 'round', join: 'round' })
+      rune()
+      g.stroke({ width: Math.max(1, th * 0.045), color: 0xffb050, alpha: 0.9, cap: 'round', join: 'round' })
+      glow(c, kit, kx, ky, th * 1.3, th * 1.1, 0xff9a30, 0.85, 0.8)
+    }
   }
 
   // burnt inner end: fades into charcoal, with glowing cracks
@@ -212,7 +261,7 @@ export function drawLog(parent: Container, x0: number, y0: number, x1: number, y
  * Rounded river-stone boulder, softly shaded. `rx`/`ry` = half extents;
  * `toFire` = x direction (-1..1) towards the flames, for the warm rim light.
  */
-export function drawStone(parent: Container, x: number, y: number, rx: number, ry: number, seed: number, kit: PropKit, pal: StonePalette, toFire = 0) {
+export function drawStone(parent: Container, x: number, y: number, rx: number, ry: number, seed: number, kit: PropKit, pal: StonePalette, toFire = 0, moss = false) {
   const r = seeded(Math.floor(seed * 2e9) + 1)
   const rr = (a: number, b: number) => a + r() * (b - a)
   const [dark, mid, light, hi] = pal
@@ -277,6 +326,19 @@ export function drawStone(parent: Container, x: number, y: number, rx: number, r
       .stroke({ width: 1.2, color: lerpColor(dark, 0x000000, 0.4), alpha: 0.6, cap: 'round' })
   }
 
+  if (moss) {
+    const blobs = Math.round(rr(5, 8))
+    for (let i = 0; i < blobs; i++) {
+      const a = rr(-2.7, -0.45)
+      const d = rr(0.3, 0.82)
+      const mx = Math.cos(a) * rx * d
+      const my = Math.sin(a) * ry * d * 0.9
+      const col = lerpColor(0x2a4a20, 0x62903c, r())
+      g.ellipse(mx, my, rx * rr(0.12, 0.26), ry * rr(0.09, 0.2)).fill({ color: col, alpha: 0.92 })
+      g.ellipse(mx - rx * 0.03, my - ry * 0.04, rx * rr(0.05, 0.1), ry * rr(0.03, 0.07)).fill({ color: 0x9cc868, alpha: 0.55 })
+    }
+  }
+
   g.poly(pts).stroke({ width: Math.max(1, rx * 0.045), color: 0x0c0a09, alpha: 0.65, join: 'round' })
 
   c.position.set(x, y)
@@ -303,7 +365,7 @@ export function drawStick(parent: Container, x: number, y: number, len: number, 
 }
 
 /** Ash bed under the pyre with a scatter of coals. */
-export function drawHearth(parent: Container, cx: number, cy: number, rx: number, ry: number, kit: PropKit) {
+export function drawHearth(parent: Container, cx: number, cy: number, rx: number, ry: number, kit: PropKit, bright = false) {
   const g = new Graphics()
   g.ellipse(cx, cy, rx * 1.12, ry * 1.12).fill(
     gradient(g, {
@@ -321,16 +383,28 @@ export function drawHearth(parent: Container, cx: number, cy: number, rx: number
       textureSpace: 'local',
     }),
   )
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < (bright ? 92 : 46); i++) {
     const a = rand(0, Math.PI * 2)
     const d = Math.sqrt(rand(0, 1))
     const x = cx + Math.cos(a) * rx * d * 0.9
     const y = cy + Math.sin(a) * ry * d * 0.85
-    const hot = Math.random() < 0.4 && d < 0.75
+    const hot = Math.random() < (bright ? 0.7 : 0.4) && d < (bright ? 0.9 : 0.75)
     const col = hot ? (Math.random() < 0.6 ? 0xff6a1a : 0xffb040) : lerpColor(0x4a4038, 0x7a6e66, Math.random())
     const s = rand(0.012, 0.03) * rx
     g.ellipse(x, y, s * rand(1, 1.8), s).fill({ color: col, alpha: hot ? 0.95 : 0.7 })
   }
   parent.addChild(g)
-  for (let i = 0; i < 6; i++) glow(parent, kit, cx + rand(-rx, rx) * 0.55, cy + rand(-ry, ry) * 0.45, rx * 0.5, ry * 0.65, 0xff5a12, 0.8, 1)
+  if (bright) {
+    // crisp bright embers scattered over the bed + twinkling halos
+    const spark = new Graphics()
+    for (let i = 0; i < 70; i++) {
+      const a = rand(0, Math.PI * 2)
+      const d = Math.sqrt(rand(0, 1))
+      const s = rand(0.014, 0.034) * rx
+      spark.circle(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d * 0.9, s).fill({ color: Math.random() < 0.5 ? 0xfff0b8 : 0xffc060, alpha: 1 })
+    }
+    parent.addChild(spark)
+    for (let i = 0; i < 26; i++) glow(parent, kit, cx + rand(-rx, rx) * 0.9, cy + rand(-ry, ry) * 0.8, rx * 0.22, rx * 0.22, 0xffd27a, 1, 1)
+  }
+  for (let i = 0; i < (bright ? 11 : 6); i++) glow(parent, kit, cx + rand(-rx, rx) * 0.55, cy + rand(-ry, ry) * 0.45, rx * 0.5, ry * 0.65, 0xff5a12, 0.8, 1)
 }

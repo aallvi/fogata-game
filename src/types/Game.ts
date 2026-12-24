@@ -1,5 +1,16 @@
 import type { FireState } from './Fire'
 import type { Inventory } from './Inventory'
+import type { Equipped } from '../game/config/shop.config'
+
+export interface ShopState {
+  /** ids of purchased shop items */
+  owned: string[]
+  /** embers spent so far (balance = earned - spent; earned is derived from level + burn time) */
+  spent: number
+  /** embers found while gathering (added to the earned ones) */
+  bonus: number
+  equipped: Equipped
+}
 
 export interface Rewards {
   /** lit seconds accumulated towards passive rewards */
@@ -28,6 +39,7 @@ export interface GameState {
   contemplationXpAcc: number
   /** timestamp (ms) up to which loss-event rolls have been applied */
   lastEventAt: number
+  shop: ShopState
 }
 
 export interface ContemplationResult {
@@ -39,4 +51,6 @@ export interface ContemplationResult {
 export interface GatherResult {
   branches: number
   logs: number
+  /** embers found (0 or 1) */
+  embers: number
 }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DEFAULT_SCENE, ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../game/config/renderer.config'
 import { isUnlocked, resolveScene } from '../game/engine/Scenes'
+import type { ItemKind } from '../game/config/shop.config'
 import { useGameStore } from './gameStore'
 
 const KEY = 'ember:scene'
@@ -30,6 +31,18 @@ function loadPreview(): boolean {
   }
 }
 const initialPreview = loadPreview()
+
+const SPKEY = 'ember:shopPreview'
+/** Shop preview: every item unlocked and wearable for free, view only (`?shop=all` / `?shop=0`). Not part of the save. */
+function loadShopPreview(): boolean {
+  try {
+    const q = query('shop')
+    if (q !== null) localStorage.setItem(SPKEY, q === 'all' || q === '1' ? '1' : '0')
+    return localStorage.getItem(SPKEY) === '1'
+  } catch {
+    return false
+  }
+}
 
 /** Level used for scene unlocks: the real one, or everything while previewing. */
 export const sceneLevel = (level: number, preview = useViewStore.getState().preview): number => (preview ? Infinity : level)
@@ -72,6 +85,12 @@ interface ViewStore {
   /** all scenes open (preview, not saved in the game) */
   preview: boolean
   setPreview: (on: boolean) => void
+  /** shop preview: all items unlocked, worn only visually */
+  shopPreview: boolean
+  setShopPreview: (on: boolean) => void
+  /** looks worn during the shop preview (over the real equipped ones) */
+  previewEquipped: Partial<Record<ItemKind, string>>
+  setPreviewKind: (kind: ItemKind, value: string) => void
   setScene: (s: SceneId) => void
   setSound: (on: boolean) => void
   setAmbient: (on: boolean) => void
@@ -98,6 +117,13 @@ export const useViewStore = create<ViewStore>((set) => ({
     set({ preview })
     if (!isUnlocked(useViewStore.getState().scene, sceneLevel(useGameStore.getState().level, preview))) set({ scene: DEFAULT_SCENE })
   },
+  shopPreview: loadShopPreview(),
+  previewEquipped: {},
+  setShopPreview: (shopPreview) => {
+    save(SPKEY, shopPreview ? '1' : '0')
+    set({ shopPreview, previewEquipped: {} })
+  },
+  setPreviewKind: (kind, value) => set({ previewEquipped: { ...useViewStore.getState().previewEquipped, [kind]: value } }),
   zoom: loadZoom(),
   swipeDragging: false,
   setSwipeDragging: (swipeDragging) => set({ swipeDragging }),

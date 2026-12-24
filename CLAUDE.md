@@ -7,7 +7,7 @@ Juego casual/cozy de mantener una fogata. Webapp (React + TS + Vite + PixiJS), m
 - Lógica en `src/game/engine` pura (sin React/Pixi). Renderer solo lee estado.
 - Tiempo vía timestamps (`lastUpdated`, `gatherEndsAt`, `lastEventAt`), nunca setInterval como fuente de verdad. El tick de 500 ms en `App.tsx` solo dispara `tick()`.
 - Muerte del fuego no frustrante: nunca bloqueo total (energía regenera con fuego apagado), items iniciales, recompensas offline.
-- Sin backend/login/tienda. Persistencia solo localStorage.
+- Sin backend/login. Persistencia solo localStorage. Tienda con moneda del juego (Ember), sin dinero real.
 
 ## Stack
 React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxlint, gh-pages.
@@ -37,7 +37,8 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, vite-plugin-pwa, Vitest, oxl
 - Recompensas de items por tiempo encendido: pasivas (incluye offline) y "watch" (pestaña visible).
 - XP por tiempo encendido y acciones; nivel L→L+1 = 200·L xp; level-up da items y energía máx.
 - Eventos de pérdida (zorro, viento, lluvia…) cada 30 min reales, menos probables si se mira el fuego; se registran en Historial.
-- Escenas (config `scenes.config`, lógica en `engine/Scenes`): 20 escenas, bosque y playa nivel 1, luego una por nivel 2–18 y "Sobre las nubes" en 20 (19 vacío); sin categorías; menú muestra solo la próxima bloqueada, resto "???"; desbloqueo derivado del nivel; vista previa (`viewStore.preview`, `sceneLevel()`) abre todas sin tocar el save; swipe horizontal cambia de escena (derecha = siguiente, sin ciclar) y selector en Settings; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
+- Tienda (`shop.config`, `engine/Shop`, `components/Shop`): moneda Ember derivada (2 por nivel + 1 cada 24 h encendida acumuladas + 5 % de hallar 1 al recolectar (`shop.bonus`), menos `shop.spent`); cada ítem tiene precio y `minLevel`. Ítems cosméticos: skins de llama (mezcla de canales en shader + tints, `tip` = color de puntas), rocas/leña/cenizas (props), atmósfera (luciérnagas, chispas doradas, humo de color, aura de luna), estilo pintado (ghibli) y de temporada (`SEASONS`, solo se venden en su ventana, se conservan). Save: `shop {owned, spent, equipped{kind:value}}`. Dev: `?skin=azure`, `?look=rocks:moss,aura:on`, `?shop=all` (tienda con todo desbloqueado, solo visual; `?shop=0` o botón Salir).
+- Escenas (config `scenes.config`, lógica en `engine/Scenes`): 20 escenas, una por nivel: bosque 1, playa 2 … hongos 19, "Sobre las nubes" 20; sin categorías; menú muestra solo la próxima bloqueada, resto "???"; desbloqueo derivado del nivel; vista previa (`viewStore.preview`, `sceneLevel()`) abre todas sin tocar el save; swipe horizontal cambia de escena (derecha = siguiente, sin ciclar) y selector en Settings; zoom de cámara; viento, estrellas fugaces, interacción con la mano (swipe/soplar).
 
 ## Dev visual
 - Un solo encuadre frontal (los planos árbol/aéreo se eliminaron para enfocarse en el fuego).

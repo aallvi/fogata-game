@@ -4,6 +4,8 @@ import { INITIAL_INVENTORY, FIRE_CONFIG as C, REWARD_CONFIG as R } from '../conf
 import { ENERGY_CONFIG as ENERGY } from '../config/energy.config'
 import { XP_CONFIG as XP } from '../config/xp.config'
 import { addExperience, maxEnergy } from './Experience'
+import { createShop } from './Shop'
+import { EMBER_CONFIG as EMBER } from '../config/shop.config'
 import { addFuel, blowFire, createFire, igniteFire, updateFire, boostFireWithCardboard, wouldOverheat } from './FireSimulation'
 
 const rollFuel = ([min, max]: readonly [number, number], rng: () => number) => Math.round(min + rng() * (max - min))
@@ -24,6 +26,7 @@ export function createGame(now: number): GameState {
     contemplationStartEnergy: 0,
     contemplationXp: 0,
     contemplationXpAcc: 0,
+    shop: createShop(),
   }
 }
 
@@ -121,6 +124,7 @@ export function resolveGather(
   const result: GatherResult = {
     branches: rng() < R.gatherBranchChance ? 1 : 0,
     logs: rng() < R.gatherLogChance ? 1 : 0,
+    embers: rng() < EMBER.gatherChance ? 1 : 0,
   }
   return {
     game: addExperience({
@@ -131,6 +135,7 @@ export function resolveGather(
         branches: g.inventory.branches + result.branches,
         logs: g.inventory.logs + result.logs,
       },
+      shop: result.embers > 0 ? { ...g.shop, bonus: g.shop.bonus + result.embers } : g.shop,
     }, XP.gather),
     result,
   }

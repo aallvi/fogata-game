@@ -3,6 +3,8 @@ import { FireScene } from '../game/renderer/FireScene'
 import { useGameStore } from '../store/gameStore'
 import { installDevTools } from '../game/renderer/devTools'
 import { useViewStore } from '../store/viewStore'
+import type { Equipped, FlameSkinId } from '../game/config/shop.config'
+import type { ArtStyle } from '../game/renderer/scenes/ghibli'
 
 export function FireCanvas() {
   const host = useRef<HTMLDivElement>(null)
@@ -19,6 +21,15 @@ export function FireCanvas() {
       if (cancelled) return s.destroy()
       scene = s
       s.setFire(useGameStore.getState().fire)
+      /** worn looks: the saved ones, plus the free try-ons while the shop preview is on */
+      const applyLook = () => {
+        const v = useViewStore.getState()
+        const eq = { ...useGameStore.getState().shop.equipped, ...(v.shopPreview ? v.previewEquipped : {}) } as Equipped
+        s.setFlameSkin(eq.flame as FlameSkinId)
+        s.setStyle(eq.style as ArtStyle)
+        s.setLook(eq)
+      }
+      applyLook()
       if (import.meta.env.DEV) unDev = installDevTools(s)
       s.onZoomGesture = (z) => useViewStore.getState().setZoom(z)
       s.handSuppressed = useViewStore.getState().swipeDragging
@@ -26,9 +37,11 @@ export function FireCanvas() {
         s.handSuppressed = st.swipeDragging
         s.setScene(st.scene)
         s.setZoom(st.zoom)
+        applyLook()
       })
       unsub = useGameStore.subscribe((st, prev) => {
         s.setFire(st.fire)
+        if (st.shop.equipped !== prev.shop.equipped) applyLook()
         if (st.strikes !== prev.strikes) s.strike()
         // fuel added by the player: intensity jumps (ticks only lower it) or a cardboard boost starts
         const jump = st.fire.intensity - prev.fire.intensity

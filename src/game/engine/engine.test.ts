@@ -145,12 +145,19 @@ describe('gather', () => {
   })
   it('rolls branch (30%) and log (10%) independently', () => {
     const g = startGather(createGame(T0), T0)
-    const a = resolveGather(g, T0 + G, seq(0.2, 0.9))
-    expect(a.result).toEqual({ branches: 1, logs: 0 })
+    const a = resolveGather(g, T0 + G, seq(0.2, 0.9, 0.5))
+    expect(a.result).toEqual({ branches: 1, logs: 0, embers: 0 })
     expect(a.game.inventory.branches).toBe(7)
     expect(a.game.gatherEndsAt).toBe(0)
-    expect(resolveGather(g, T0 + G, seq(0.9, 0.05)).result).toEqual({ branches: 0, logs: 1 })
-    expect(resolveGather(g, T0 + G, seq(0.9, 0.9)).result).toEqual({ branches: 0, logs: 0 })
+    expect(resolveGather(g, T0 + G, seq(0.9, 0.05, 0.5)).result).toEqual({ branches: 0, logs: 1, embers: 0 })
+    expect(resolveGather(g, T0 + G, seq(0.9, 0.9, 0.5)).result).toEqual({ branches: 0, logs: 0, embers: 0 })
+  })
+  it('5% chance of finding an ember, counted in the balance', () => {
+    const g = startGather(createGame(T0), T0)
+    const a = resolveGather(g, T0 + G, seq(0.9, 0.9, 0.01))
+    expect(a.result).toEqual({ branches: 0, logs: 0, embers: 1 })
+    expect(a.game.shop.bonus).toBe(1)
+    expect(resolveGather(g, T0 + G, seq(0.9, 0.9, 0.05)).result?.embers).toBe(0)
   })
   it('does not consume stones on ignite', () => {
     expect(igniteGame(createGame(T0), T0).inventory.stones).toBe(2)

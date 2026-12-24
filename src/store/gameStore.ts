@@ -8,6 +8,8 @@ import { XP_CONFIG } from '../game/config/xp.config'
 import { maxEnergy } from '../game/engine/Experience'
 import { rollLossEvents } from '../game/engine/LossEvents'
 import { sceneLabel, unlockedAt } from '../game/engine/Scenes'
+import { buyItem, earnedEmbers, equipItem, findItem, unequipKind } from '../game/engine/Shop'
+import { CURRENCY, type ShopItem } from '../game/config/shop.config'
 import {
   addBranchToFire, addLogToFire, applyCardboard, didBurn, igniteGame, resolveGather, startGather, startContemplate, endContemplate, tickGame, tickItems,
 } from '../game/engine/GameEngine'
@@ -35,6 +37,9 @@ interface Store extends GameState {
   addBranch: () => void
   addLog: () => void
   addCardboard: () => void
+  buy: (id: string) => boolean
+  equip: (id: string) => void
+  unequip: (kind: ShopItem['kind']) => void
   tick: () => void
 }
 
@@ -148,6 +153,23 @@ export const useGameStore = create<Store>((set, get) => {
   addBranch: () => feed(addBranchToFire, 'Echaste una rama al fuego', 'rama', () => gameAudio.playAddBranch()),
   addLog: () => feed(addLogToFire, 'Echaste un tronco al fuego', 'tronco', () => gameAudio.playAddLog()),
   addCardboard: () => feed(applyCardboard, 'Usaste cartón para avivar el fuego', 'cartón'),
+  buy: (id) => {
+    const g = get()
+    const next = buyItem(g, id)
+    if (next === g) return false
+    set({ shop: next.shop, history: log(g.history, 'action', `Compraste: ${findItem(id)!.name}`) })
+    return true
+  },
+  equip: (id) => {
+    const g = get()
+    const next = equipItem(g, id)
+    if (next !== g) set({ shop: next.shop })
+  },
+  unequip: (kind) => {
+    const g = get()
+    const next = unequipKind(g, kind)
+    if (next !== g) set({ shop: next.shop })
+  },
   tick: () => {
     const g = get()
     const now = Date.now()
@@ -173,6 +195,7 @@ export const useGameStore = create<Store>((set, get) => {
     if (result) {
       const found = describeItems(result.branches, result.logs)
       history = log(history, 'gather', found ? `Recolectaste: ${found}` : 'Recolectaste: no encontraste nada', now)
+      if (result.embers > 0) history = log(history, 'gather', `¡Encontraste 1 ${CURRENCY.name} entre las brasas viejas!`, now)
     }
     history = logLevels(history, g, game, now)
     for (const e of loss.entries) history = log(history, 'loss', e.text, e.at)
@@ -180,7 +203,7 @@ export const useGameStore = create<Store>((set, get) => {
     if (result) {
       if (result.branches > 0) gatherFloats.push(mk(`+${result.branches} rama`, 'gain'))
       if (result.logs > 0) gatherFloats.push(mk(`+${result.logs} tronco`, 'gain'))
-      if (result.branches <= 0 && result.logs <= 0) gatherFloats.push(mk('Sin recompensas', 'neutral'))
+      if (result.branches <= 0 && result.logs <= 0 && result.embers <= 0) gatherFloats.push(mk('Sin recompensas', 'neutral'))
     }
     // live gains while contemplating: energy in 0.5 steps and bonus xp
     if (g.contemplatingSince > 0) {
@@ -196,6 +219,7 @@ export const useGameStore = create<Store>((set, get) => {
       fire,
       inventory: game.inventory,
       rewards: game.rewards,
+      shop: game.shop,
       gatherEndsAt: game.gatherEndsAt,
       lastEventAt: game.lastEventAt,
       energy: game.energy,
@@ -222,6 +246,12 @@ useGameStore.subscribe((s, prev) => {
   const texts: string[] = []
   for (let l = prev.level + 1; l <= s.level; l++) texts.push(...unlockText(l))
   if (texts.length) useGameStore.setState({ floats: [...s.floats, ...texts.map((t) => mk(t, 'neutral'))] })
+})
+
+/** Floats when embers are earned (level up, lit time, offline). */
+useGameStore.subscribe((s, prev) => {
+  const d = earnedEmbers(s) - earnedEmbers(prev)
+  if (d > 0) useGameStore.setState({ floats: [...s.floats, mk(`+${d} ${CURRENCY.name}`, 'exp')] })
 })
 
 let savedHistory = useGameStore.getState().history

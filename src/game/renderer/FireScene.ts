@@ -2,12 +2,14 @@ import { Application, Container, DisplacementFilter, Rectangle, Sprite, Texture 
 import type { FireState } from '../../types/Fire'
 import { effectiveIntensity } from '../engine/FireSimulation'
 import { DEFAULT_SCENE, RENDER_CONFIG as RC, SCENE_FADE_MS, ZOOM_MAX, ZOOM_MIN, type SceneId } from '../config/renderer.config'
+import { DEFAULT_EQUIPPED, FLAME_SKINS, type Equipped, type FlameSkinId } from '../config/shop.config'
 import { FlameBody } from './flameShader'
-import { drawHearth, drawLog, drawStick, drawStone, type PropKit, type Warm } from './props'
+import { drawHearth, drawLog, drawStick, drawStone, rockPalette, type PropKit, type Warm, type Wood } from './props'
 import { SCENES } from './scenes'
+import { GHIBLI_BACKDROPS, type ArtStyle } from './scenes/ghibli'
 import type { Ambient, SceneCtx, Tex } from './scenes/types'
 import { flameCanvas, noiseCanvas, smokeCanvas, softCanvas, streakCanvas, vignetteCanvas } from './textures'
-import { clamp, gauss, lerp, makeCanvas, noise1, ramp, rand, smoothstep } from './util'
+import { clamp, gauss, lerp, lerpColor, makeCanvas, noise1, ramp, rand, smoothstep } from './util'
 
 type Kind = 'flame' | 'core' | 'base' | 'smoke' | 'spark' | 'ember'
 interface Particle {
@@ -25,6 +27,25 @@ const tall = (kind: Kind) => kind === 'flame' || kind === 'core' || kind === 'ba
 
 /* ---------- scene ---------- */
 
+const GOLD_SPARK = [0xffffe0, 0xffd84a, 0xe09a10]
+const SMOKE_HUES = [0xff4f9a, 0xff8a3a, 0x5aff7a, 0x3ab8ff, 0xa04aff, 0xff4f9a]
+
+/** Thin soft ring (moon halo), white on transparent. */
+function ringCanvas() {
+  const c = makeCanvas(256, 256)
+  const g = c.getContext('2d')!
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+  gr.addColorStop(0, 'rgba(210,222,255,0)')
+  gr.addColorStop(0.55, 'rgba(210,222,255,0)')
+  gr.addColorStop(0.68, 'rgba(220,230,255,0.5)')
+  gr.addColorStop(0.72, 'rgba(255,255,255,0.85)')
+  gr.addColorStop(0.78, 'rgba(210,222,255,0.22)')
+  gr.addColorStop(1, 'rgba(210,222,255,0)')
+  g.fillStyle = gr
+  g.fillRect(0, 0, 256, 256)
+  return c
+}
+
 export class FireScene {
   private app = new Application()
   private bg = new Container()
@@ -38,6 +59,7 @@ export class FireScene {
   private smokeLayer = new Container()
   private sparkLayer = new Container()
   private ambFront = new Container()
+  private fxLayer = new Container()
   private vignette: Sprite | null = null
 
   private particles: Particle[] = []
@@ -62,6 +84,13 @@ export class FireScene {
   private noiseSprite!: Sprite
 
   private sceneId: SceneId = DEFAULT_SCENE
+  private style: ArtStyle = 'default'
+  private skin: FlameSkinId = 'classic'
+  private curMix: [number[], number[], number[]] = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+  private look: Equipped = { ...DEFAULT_EQUIPPED }
+  private fireflies: { s: Sprite; ax: number; ay: number; fx: number; fy: number; ph: number; fp: number }[] = []
+  private aura!: Sprite
+  private auraGlow!: Sprite
   private target: FireState | null = null
   private shown = 0
   private time = 0
@@ -112,7 +141,7 @@ export class FireScene {
     }
     this.world.addChild(
       this.lightLayer, this.backProps, this.coalLayer, this.flameLayer,
-      this.frontProps, this.smokeLayer, this.sparkLayer, this.ambFront,
+      this.frontProps, this.smokeLayer, this.sparkLayer, this.fxLayer, this.ambFront,
     )
     this.flameLayer.addChild(this.flameBody.mesh)
     this.noiseSprite = new Sprite(noiseTex)
@@ -131,6 +160,18 @@ export class FireScene {
     this.glowWarm = mk(0xffa040, this.lightLayer)
     this.glowFloor = mk(0xff6a14, this.lightLayer)
     this.coal = mk(0xff4a0a, this.coalLayer)
+    this.auraGlow = mk(0x7a98ff, this.lightLayer)
+    this.auraGlow.visible = false
+    this.aura = new Sprite(Texture.from(ringCanvas()))
+    this.aura.anchor.set(0.5)
+    this.aura.blendMode = 'add'
+    this.aura.visible = false
+    this.lightLayer.addChild(this.aura)
+    for (let i = 0; i < 16; i++) {
+      const s = mk(0xd6ff7a, this.fxLayer)
+      s.visible = false
+      this.fireflies.push({ s, ax: rand(0.5, 1), ay: rand(0.3, 1), fx: rand(0.15, 0.45), fy: rand(0.2, 0.55), ph: rand(0, 6.28), fp: rand(0.6, 1.6) })
+    }
     for (let i = 0; i < 16; i++) {
       this.coalDots.push({ s: mk(0xff8a2a, this.coalLayer), ph: rand(0, 6.28), sp: rand(1.5, 4) })
     }
@@ -198,6 +239,64 @@ export class FireScene {
   private ctx(): SceneCtx {
     const { width: w, height: h } = this.app.screen
     return { w, h, dpr: this.app.renderer.resolution, u: this.unit, baseY: this.baseY, cx: this.cx }
+  }
+
+  /** Alternative art style for scenes that have one (visual only). */
+  setStyle(style: ArtStyle) {
+    if (style === this.style) return
+    this.style = style
+    if (this.app.renderer) this.layout()
+  }
+
+  /** Flame color skin: shader mix, particle tints and the light cast on the scenery. */
+  setFlameSkin(id: FlameSkinId) {
+    if (id === this.skin) return
+    this.skin = id
+    this.curMix = FLAME_SKINS[id].mix
+    this.flameBody.setMix(FLAME_SKINS[id].mix, FLAME_SKINS[id].tip)
+    const t = (c: number) => this.skinTint(c)
+    this.glowBig.tint = t(0xff7a1a)
+    this.glowWarm.tint = t(0xffa040)
+    this.glowFloor.tint = t(0xff6a14)
+    this.coal.tint = t(0xff4a0a)
+    if (this.app.renderer) this.layout()
+  }
+
+  /** Rainbow skin: hue-rotates the flame colors over time. */
+  private spinHue(T: number) {
+    const a = Math.cos(T * 0.35), s = Math.sin(T * 0.35)
+    this.curMix = [
+      [0.213 + a * 0.787 - s * 0.213, 0.715 - a * 0.715 - s * 0.715, 0.072 - a * 0.072 + s * 0.928],
+      [0.213 - a * 0.213 + s * 0.143, 0.715 + a * 0.285 + s * 0.14, 0.072 - a * 0.072 - s * 0.283],
+      [0.213 - a * 0.213 - s * 0.787, 0.715 - a * 0.715 + s * 0.715, 0.072 + a * 0.928 + s * 0.072],
+    ]
+    this.flameBody.setMix(this.curMix)
+    this.glowBig.tint = this.skinTint(0xff7a1a)
+    this.glowWarm.tint = this.skinTint(0xffa040)
+    this.glowFloor.tint = this.skinTint(0xff6a14)
+    this.coal.tint = this.skinTint(0xff4a0a)
+  }
+
+  /** Applies the active flame skin to a 0xRRGGBB tint. */
+  private skinTint(c: number, t = 0): number {
+    if (this.skin === 'classic') return c
+    const sk = FLAME_SKINS[this.skin]
+    const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255
+    const map = ([mr, mg, mb]: number[][]) => {
+      const d = (m: number[]) => Math.min(255, Math.round(m[0] * r + m[1] * g + m[2] * b))
+      return (d(mr) << 16) | (d(mg) << 8) | d(mb)
+    }
+    const base = map(this.curMix)
+    return sk.tip ? lerpColor(base, map(sk.tip), smoothstep(0.35, 0.85, t)) : base
+  }
+
+  /** Cosmetics from the shop: rocks / logs / ash rebuild the props; the rest are live toggles. */
+  setLook(eq: Equipped) {
+    const rebuild = eq.rocks !== this.look.rocks || eq.logs !== this.look.logs || eq.ash !== this.look.ash
+    this.look = { ...eq }
+    for (const f of this.fireflies) f.s.visible = eq.fireflies === 'on'
+    this.aura.visible = this.auraGlow.visible = eq.aura === 'on'
+    if (rebuild && this.app.renderer) this.layout()
   }
 
   /** Switch backdrop/ambience without recreating the Pixi app. */
@@ -314,7 +413,7 @@ export class FireScene {
     this.haze = null
     this.hazeFilter = null
     this.lit = null
-    const canvas = scene.drawBackdrop(ctx)
+    const canvas = (this.style === 'ghibli' && GHIBLI_BACKDROPS[this.sceneId]?.(ctx)) || scene.drawBackdrop(ctx)
     const backTex = Texture.from(canvas)
     const back = new Sprite(backTex)
     back.width = w
@@ -328,7 +427,7 @@ export class FireScene {
     lg.drawImage(lc, 0, 0)
     lg.drawImage(lc, 0, 0)
     lg.globalCompositeOperation = 'multiply'
-    lg.fillStyle = 'rgb(255,112,40)'
+    lg.fillStyle = `rgb(${FLAME_SKINS[this.skin].light.join(',')})`
     lg.fillRect(0, 0, lc.width, lc.height)
     lg.globalCompositeOperation = 'destination-in'
     const mr = u * 5.2 * 0.5
@@ -400,10 +499,12 @@ export class FireScene {
     const kit: PropKit = { soft: this.tex.soft, warm: this.warm }
     const back = this.backProps
     const front = this.frontProps
-    const pal = RC.stones[this.sceneId]
+    const pal = rockPalette(RC.stones[this.sceneId], this.look.rocks)
+    const moss = this.look.rocks === 'moss'
+    const wood = (this.look.logs === 'birch' || this.look.logs === 'carved' ? this.look.logs : undefined) as Wood | undefined
     const gy = by + u * 0.2 // ground level at the fire's centre
 
-    drawHearth(back, cx, gy, u * 1.1, u * 0.32, kit)
+    drawHearth(back, cx, gy, u * 1.1, u * 0.32, kit, this.look.ash === 'glow')
 
     // stones: big, packed tight in a flattened ring; near ones overlap the wood
     const ringX = u * 1.46
@@ -417,13 +518,13 @@ export class FireScene {
       stones.push({ x: cx + Math.cos(a) * ringX, y: gy + Math.sin(a) * ringY, rx: u * 0.34 * sz, ry: u * 0.22 * sz, front: Math.sin(a) > 0.05 })
     }
     stones.sort((p, q) => p.y - q.y)
-    for (const st of stones) if (!st.front) drawStone(back, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
+    for (const st of stones) if (!st.front) drawStone(back, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX, moss)
 
     // criss-cross "A" stack (fireplace style): long logs lean in at a low angle from both sides and
     // cross past each other above the embers instead of meeting at a point. Coordinates in u from (cx, gy);
     // each log goes from its sawn outer end to its charred inner end.
     const log = (layer: Container, x0: number, y0: number, x1: number, y1: number, th: number, char = 0.5) =>
-      drawLog(layer, cx + u * (x0 + rand(-0.03, 0.03)), gy + u * y0, cx + u * (x1 + rand(-0.03, 0.03)), gy + u * (y1 + rand(-0.02, 0.02)), u * th, kit, { char })
+      drawLog(layer, cx + u * (x0 + rand(-0.03, 0.03)), gy + u * y0, cx + u * (x1 + rand(-0.03, 0.03)), gy + u * (y1 + rand(-0.02, 0.02)), u * th, kit, { char, wood })
     // back pair: the tall X behind the flames
     log(back, -1.35, -0.02, 0.32, -0.8, 0.21)
     log(back, 1.35, -0.05, -0.3, -0.82, 0.21)
@@ -434,7 +535,7 @@ export class FireScene {
     log(front, 1.22, 0.2, -0.12, -0.5, 0.23)
     log(front, -0.38, 0.44, 0.5, -0.28, 0.2, 0.6)
 
-    for (const st of stones) if (st.front) drawStone(front, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX)
+    for (const st of stones) if (st.front) drawStone(front, st.x, st.y, st.rx, st.ry, Math.random(), kit, pal, (cx - st.x) / ringX, moss)
 
     // spare sticks on the ground
     drawStick(front, cx - u * 1.9, gy + u * 0.62, u * 0.7, u * 0.06, 0.12, kit)
@@ -607,7 +708,27 @@ export class FireScene {
       this.noiseSprite.position.set(T * u * 0.12, -T * u * 0.9)
     }
 
+    if (FLAME_SKINS[this.skin].animated) this.spinHue(T)
     this.flameBody.update({ time: T, k, wind, alpha: Lg, squash: 1 })
+
+    // shop atmosphere: fireflies drifting around the fire, moon halo above it
+    if (this.look.fireflies === 'on') {
+      for (const f of this.fireflies) {
+        const blink = Math.max(0, Math.sin(T * f.fp + f.ph * 3))
+        f.s.position.set(cx + Math.sin(T * f.fx + f.ph) * u * 4.2 * f.ax, by - u * 1.6 + Math.cos(T * f.fy + f.ph * 2) * u * 1.9 * f.ay)
+        f.s.scale.set((u * 0.5 * (0.7 + 0.5 * blink)) / 128)
+        f.s.alpha = 0.25 + 0.75 * blink
+      }
+    }
+    if (this.look.aura === 'on') {
+      const breathe = 1 + Math.sin(T * 0.6) * 0.04
+      this.aura.position.set(cx, by - u * 1.7)
+      this.aura.scale.set((u * 6.4 * breathe) / 256)
+      this.aura.alpha = 0.35 + 0.4 * Lg
+      this.auraGlow.position.set(cx, by - u * 1.7)
+      this.auraGlow.scale.set((u * 6 * breathe) / 128)
+      this.auraGlow.alpha = 0.14 + 0.2 * Lg
+    }
 
     // ---- scene ambience ----
     this.ambient?.update({ T, dt, k, flick, wind, lit })
@@ -618,8 +739,8 @@ export class FireScene {
       this.acc.flame += dt * (em.flame[0] + em.flame[1] * k) * f
       this.acc.core += dt * (em.core[0] + em.core[1] * k) * f
       this.acc.base += dt * (em.base[0] + em.base[1] * k) * (0.5 + 0.5 * gate)
-      this.acc.smoke += dt * (em.smoke[0] + em.smoke[1] * k)
-      this.acc.spark += dt * (em.spark[0] + em.spark[1] * k + 14 * intense) * (0.4 + 0.6 * gate)
+      this.acc.smoke += dt * (em.smoke[0] + em.smoke[1] * k) * (this.look.smoke === 'on' ? 2.2 : 1)
+      this.acc.spark += dt * (em.spark[0] + em.spark[1] * k + 14 * intense) * (0.4 + 0.6 * gate) * (this.look.sparks === 'on' ? 3.2 : 1)
       this.acc.ember += dt * (em.ember[0] + em.ember[1] * k)
       // crackle: now and then a short burst of sparks
       if (Math.random() < dt * (0.25 + 0.7 * k) * gate) this.acc.spark += 3 + Math.random() * 6 * (0.5 + k)
@@ -680,36 +801,39 @@ export class FireScene {
         const wob = 1 + Math.sin(T * 11 + p.phase) * 0.07
         s.scale.set(p.size * shrink * wob, p.size * shrink * (1.15 + 0.5 * k))
         if (p.kind === 'base') {
-          s.tint = ramp(RC.baseRamp, t)
+          s.tint = this.skinTint(ramp(RC.baseRamp, t))
           s.alpha = Math.pow(1 - t, 1.2) * 0.09 * grow
         } else {
-          s.tint = core ? ramp(RC.coreRamp, t) : ramp(RC.flameRamp, t)
+          s.tint = this.skinTint(core ? ramp(RC.coreRamp, t) : ramp(RC.flameRamp, t), t)
           s.alpha = Math.pow(1 - t, 0.9) * (core ? 0.24 : 0.19) * grow
         }
       } else if (p.kind === 'smoke') {
         p.vx += (Math.sin(T * 0.7 + p.phase) * 10 + wind * u * 3.2) * dt
         s.rotation += dt * 0.15
-        s.tint = ramp(RC.smokeRamp, t)
-        s.scale.set(p.size * (1 + t * 3.2))
-        s.alpha = Math.sin(Math.PI * Math.pow(t, 0.7)) * (0.09 + 0.05 * k)
+        const colored = this.look.smoke === 'on'
+        s.tint = colored ? ramp(SMOKE_HUES, (T * 0.05 + p.phase / 6.28) % 1) : ramp(RC.smokeRamp, t)
+        s.scale.set(p.size * (1 + t * 3.2) * (colored ? 1.35 : 1))
+        s.blendMode = colored ? 'add' : 'normal'
+        s.alpha = Math.sin(Math.PI * Math.pow(t, 0.7)) * (0.09 + 0.05 * k) * (colored ? 3.4 : 1)
       } else if (p.kind === 'ember') {
         p.vy += u * 0.8 * dt
         p.vx += (Math.sin(T * 2 + p.phase) * u * 0.25 + wind * u * 1.6) * dt
         const floor = by + u * 0.75
         if (s.y > floor) { s.y = floor; p.vy = 0; p.vx *= 0.9 }
-        s.tint = ramp([0xffb040, 0xff5a14, 0x601805], t)
+        s.tint = this.skinTint(ramp([0xffb040, 0xff5a14, 0x601805], t))
         s.alpha = Math.sin(Math.PI * Math.min(1, t * 1.2)) * (0.55 + 0.45 * Math.sin(T * 9 + p.phase * 4))
         s.scale.set(p.size)
       } else {
         // spark: curved flight, wind-blown, drawn as a short streak along its velocity
         p.vx += (Math.sin(T * 3 + p.phase) * u * 0.9 + u * 0.1 + wind * u * 2.4) * dt
         p.vy += u * 0.1 * dt
-        s.tint = ramp(RC.sparkRamp, t)
+        s.tint = this.look.sparks === 'on' ? ramp(GOLD_SPARK, t) : this.skinTint(ramp(RC.sparkRamp, t), t)
         const sp = Math.hypot(p.vx, p.vy)
         s.rotation = Math.atan2(p.vx, -p.vy)
-        const sz = p.size * (1 - t * 0.6)
+        const gold = this.look.sparks === 'on'
+        const sz = p.size * (1 - t * 0.6) * (gold ? 1.9 : 1)
         s.scale.set(sz * 0.7, sz * (1 + Math.min(2.2, sp / (u * 1.4))))
-        s.alpha = (1 - t) * (0.6 + 0.4 * Math.sin(T * 22 + p.phase * 5))
+        s.alpha = Math.min(1, (1 - t) * (0.6 + 0.4 * Math.sin(T * 22 + p.phase * 5)) * (gold ? 1.6 : 1))
       }
     }
   }

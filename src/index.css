@@ -191,3 +191,21 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .install-card h3 { margin: 0 0 8px; font-size: 15px; }
 .install-card ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
 .install-card button { width: 100%; padding: 9px; border: 0; border-radius: 9px; background: #ff8a3d; color: #1a0e05; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Shop */
+.shop-wrap { position: absolute; top: calc(22px + env(safe-area-inset-top)); right: 156px; z-index: 20; }
+.shop-icon { font-size: 18px; color: #ff9a3a; text-shadow: 0 0 8px rgba(255,140,40,.7); }
+.ember-balance { font-size: 13px; color: #ffb066; font-variant-numeric: tabular-nums; }
+.shop-hint { margin: 8px 0 0; font-size: 12px; opacity: .65; color: #d8c89a; }
+.shop-state { min-height: 0; color: #ffb066; opacity: .9 !important; }
+.shop-tabs { display: flex; gap: 6px; margin-top: 10px; }
+.shop-tabs button { flex: 1; padding: 6px; border-radius: 8px; border: 1px solid rgba(190,170,120,.28); background: none; color: #d8c89a; font: inherit; font-size: 12px; cursor: pointer; }
+.shop-tabs button.on { border-color: #d9622b; background: rgba(217,98,43,.2); }
+.shop-grid { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.shop-card { padding: 5px; gap: 1px; }
+.shop-card b { font-size: 11px; line-height: 1.2; }
+.shop-card small { font-size: 10px; min-height: 0; }
+.shop-thumb { height: 38px; border-radius: 6px; margin-bottom: 3px; }
+.shop-card.locked .shop-thumb { filter: grayscale(1) brightness(.6); }
+.shop-cat { margin: 14px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #d8c89a; opacity: .6; }
+.shop-cat + .shop-grid { margin-top: 6px; }

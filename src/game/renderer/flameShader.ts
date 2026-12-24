@@ -31,6 +31,13 @@ uniform float uWind;    // -1..1
 uniform float uAlpha;   // overall visibility (0 = out)
 uniform float uSquash;  // 1 = seen from the side, <1 = seen from above (shorter, wider flame)
 uniform vec2  uSize;    // quad size in u
+uniform vec3  uMixR;    // flame skin: output r/g/b = dot(uMix*, rgb)
+uniform vec3  uMixG;
+uniform vec3  uMixB;
+uniform vec3  uTipR;    // optional second mix blended in toward the tips
+uniform vec3  uTipG;
+uniform vec3  uTipB;
+uniform float uTipAmt;  // 0 = no tip color
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -109,6 +116,9 @@ void main() {
   float hot = pow(max(1.0 - hh, 0.0), 1.2);
   float heat = clamp(hot * 0.78 + dens * 0.34 + (w2 - 0.5) * 0.42 + 0.12 * (1.0 - smoothstep(0.0, 0.55, P.x * P.x + h * 0.3)), 0.0, 1.1);
   vec3 col = ramp(heat);
+  vec3 colTip = vec3(dot(uTipR, col), dot(uTipG, col), dot(uTipB, col));
+  col = vec3(dot(uMixR, col), dot(uMixG, col), dot(uMixB, col));
+  col = mix(col, colTip, uTipAmt * smoothstep(0.3, 0.85, hh));
   // faint blue root of a hot flame
   col += vec3(0.0, 0.05, 0.28) * (1.0 - smoothstep(0.0, 0.16, P.y)) * smoothstep(0.35, 0.9, k) * a;
 
@@ -149,6 +159,13 @@ export class FlameBody {
           uWind: { value: 0, type: 'f32' },
           uAlpha: { value: 0, type: 'f32' },
           uSquash: { value: 1, type: 'f32' },
+          uMixR: { value: new Float32Array([1, 0, 0]), type: 'vec3<f32>' },
+          uMixG: { value: new Float32Array([0, 1, 0]), type: 'vec3<f32>' },
+          uMixB: { value: new Float32Array([0, 0, 1]), type: 'vec3<f32>' },
+          uTipR: { value: new Float32Array([1, 0, 0]), type: 'vec3<f32>' },
+          uTipG: { value: new Float32Array([0, 1, 0]), type: 'vec3<f32>' },
+          uTipB: { value: new Float32Array([0, 0, 1]), type: 'vec3<f32>' },
+          uTipAmt: { value: 0, type: 'f32' },
           uSize: { value: new Float32Array([this.wU, this.hU]), type: 'vec2<f32>' },
         },
       },
@@ -172,6 +189,18 @@ export class FlameBody {
     un.uAlpha = p.alpha
     un.uSquash = p.squash
     this.mesh.visible = p.alpha > 0.003
+  }
+
+  setMix(m: [number[], number[], number[]], tip?: [number[], number[], number[]]) {
+    const un = this.shader.resources.flame.uniforms
+    un.uMixR = new Float32Array(m[0])
+    un.uMixG = new Float32Array(m[1])
+    un.uMixB = new Float32Array(m[2])
+    const t = tip ?? m
+    un.uTipR = new Float32Array(t[0])
+    un.uTipG = new Float32Array(t[1])
+    un.uTipB = new Float32Array(t[2])
+    un.uTipAmt = tip ? 1 : 0
   }
 
   destroy() {
