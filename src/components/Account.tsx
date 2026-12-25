@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { deleteAccount, signIn, signOut } from '../services/cloud/sync'
+import { IN_APP } from '../services/inApp'
 import { supabase } from '../services/cloud/supabase'
 import { useCloudStore } from '../store/cloudStore'
+import { useInAppStore } from '../store/inAppStore'
 
 const STATUS = { idle: '', syncing: 'Sincronizando…', synced: 'Progreso sincronizado', error: 'Sin sincronizar, se reintentará' }
 
@@ -34,7 +36,7 @@ export function Account() {
           )}
         </>
       ) : (
-        <button className="setting-row" onClick={() => void signIn()} disabled={!online}>
+        <button className="setting-row" onClick={() => (IN_APP ? useInAppStore.setState({ open: true }) : void signIn())} disabled={!online}>
           <span>Entrar con Google</span>
           <b>→</b>
         </button>

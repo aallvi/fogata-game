@@ -11,6 +11,7 @@ import { XpBar } from './components/XpBar'
 import { Contemplation } from './components/Contemplation'
 import { FloatingText } from './components/FloatingText'
 import { Tutorial } from './components/Tutorial'
+import { InAppNotice } from './components/InAppNotice'
 import { useTutorialStore } from './store/tutorialStore'
 import { useGameStore } from './store/gameStore'
 import { useSwipeActions } from './components/useSwipeActions'
@@ -48,6 +49,7 @@ export default function App() {
       )}
       {gathering && <div className="contemplating-text" role="status">recolectando recursos</div>}
       <SceneTitle />
+      <InAppNotice />
       <FloatingText />
       <Contemplation key={contemplating ? 'on' : 'off'} />
     </div>

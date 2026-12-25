@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { IN_APP } from '../services/inApp'
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -56,5 +57,5 @@ export function useInstall() {
     await ev.userChoice
   }
   // show button if not installed and there is a way to install (native prompt or iOS guide)
-  return { standalone, ios, canPrompt, install, available: !standalone && (canPrompt || ios) }
+  return { standalone, ios, canPrompt, install, available: !standalone && !IN_APP && (canPrompt || ios) }
 }

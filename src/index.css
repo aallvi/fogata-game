@@ -198,6 +198,9 @@ a.setting-row { box-sizing: border-box; text-decoration: none; }
 .install-card h3 { margin: 0 0 8px; font-size: 15px; }
 .install-card ol { margin: 0 0 12px; padding-left: 20px; font-size: 14px; line-height: 1.6; }
 .install-card button { width: 100%; padding: 9px; border: 0; border-radius: 9px; background: #ff8a3d; color: #1a0e05; font: inherit; font-weight: 600; cursor: pointer; }
+.install-card.in-app p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
+.install-card.in-app .in-app-link { font-size: 12px; word-break: break-all; color: #ffc98a; user-select: text; -webkit-user-select: text; -webkit-touch-callout: default; }
+.install-card button.plain { margin-top: 6px; background: none; color: #d8c89a; }
 
 /* Shop */
 .shop-wrap { position: absolute; top: calc(22px + env(safe-area-inset-top)); right: 156px; z-index: 20; }
