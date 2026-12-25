@@ -211,3 +211,28 @@ html, body, #root { margin: 0; height: 100%; background: #070b14; color: #e8e2d6
 .shop-card.locked .shop-thumb { filter: grayscale(1) brightness(.6); }
 .shop-cat { margin: 14px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #d8c89a; opacity: .6; }
 .shop-cat + .shop-grid { margin-top: 6px; }
+
+
+/* Tutorial */
+.tutorial { position: absolute; top: calc(114px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 1; width: min(92vw, 320px); padding: 12px 14px 10px; border-radius: 10px; background: rgba(10,16,12,.88); border: 1px solid rgba(255,190,110,.35); backdrop-filter: blur(6px); color: #f0e2b8; }
+.tutorial [role="status"] { animation: h-in .4s ease; }
+.tutorial b { font-size: 15px; font-weight: 600; color: #ffe2b8; }
+.tutorial p { margin: 4px 0 0; font-size: 13px; line-height: 1.45; }
+.tutorial footer { display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.tutorial-dots { flex: 1; display: flex; gap: 5px; }
+.tutorial-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(240,226,184,.25); }
+.tutorial-dots i.on { background: #ff8a1f; }
+.tutorial button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: #d8c89a; font: inherit; font-size: 13px; cursor: pointer; }
+.tutorial button.main { background: rgba(255,170,90,.18); color: #ffe2b8; }
+.tut-feed .bag:not(.actions) > .bag-btn[aria-expanded="false"],
+.tut-feed .bag:not(.actions) .bag-row.has:not(.danger):not(:disabled),
+.tut-gather .bag.actions > .bag-btn[aria-expanded="false"]:not(:disabled),
+.tut-gather .bag.actions .gather-btn:first-of-type:not(:disabled) { border-color: rgba(255,190,110,.7); animation: tut-glow 1.8s ease-in-out infinite; }
+@keyframes tut-glow {
+  0%, 100% { box-shadow: 0 0 4px rgba(255,150,60,.25); }
+  50% { box-shadow: 0 0 18px rgba(255,150,60,.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial [role="status"] { animation: none; }
+  .tut-feed .bag > .bag-btn, .tut-feed .bag .bag-row, .tut-gather .bag > .bag-btn, .tut-gather .bag .gather-btn { animation: none !important; }
+}

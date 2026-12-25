@@ -10,6 +10,8 @@ import { EnergyBar } from './components/EnergyBar'
 import { XpBar } from './components/XpBar'
 import { Contemplation } from './components/Contemplation'
 import { FloatingText } from './components/FloatingText'
+import { Tutorial } from './components/Tutorial'
+import { useTutorialStore } from './store/tutorialStore'
 import { useGameStore } from './store/gameStore'
 import { useSwipeActions } from './components/useSwipeActions'
 import { useAudioSync } from './services/audio/useAudioSync'
@@ -27,9 +29,10 @@ export default function App() {
 
   const contemplating = useGameStore((s) => s.contemplatingSince > 0)
   const gathering = useGameStore((s) => s.gatherEndsAt > 0)
+  const tutorialStep = useTutorialStore((s) => s.step)
 
   return (
-    <div className={`app${gathering ? ' gathering' : ''}`} ref={appRef}>
+    <div className={`app${gathering ? ' gathering' : ''}${tutorialStep ? ` tut-${tutorialStep}` : ''}`} ref={appRef}>
       <FireCanvas />
       {!contemplating && (
         <>
@@ -40,6 +43,7 @@ export default function App() {
           <SceneMenu />
           <Shop />
           <History />
+          <Tutorial />
         </>
       )}
       {gathering && <div className="contemplating-text" role="status">recolectando recursos</div>}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { gameAudio } from '../services/audio/GameAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
+import { useTutorialStore } from '../store/tutorialStore'
 import { useViewStore } from '../store/viewStore'
 import { Account } from './Account'
 import { InstallButton } from './InstallButton'
@@ -63,6 +64,9 @@ export function Settings() {
             <span>Distancia</span>
             <input className="zoom-range" type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={zoom} onChange={(e) => setZoom(parseFloat(e.target.value))} aria-label="Distancia de la cámara" style={{ direction: 'rtl' }} />
           </div>
+          <button className="setting-row" onClick={() => { useTutorialStore.getState().restart(); setOpen(false) }}>
+            <span>Ver tutorial</span>
+          </button>
           <InstallButton />
           <Account />
           <h3>Fogata</h3>
