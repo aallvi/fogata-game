@@ -27,7 +27,7 @@ export function Account() {
         </button>
       )}
       <div className="account-status" role="status">
-        {!online ? 'Sin conexión: se guarda en este dispositivo' : user ? STATUS[status] : 'Guarda tu progreso en la nube'}
+        {!online ? 'Sin conexión: se guarda en este dispositivo' : user ? STATUS[status] : 'Guarda tu progreso'}
       </div>
     </>
   )
