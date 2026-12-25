@@ -8,10 +8,15 @@ const KEY = 'ember:save:v1'
 
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 
+/** Persisted part of the state (same shape in localStorage and in the cloud). */
+export function serializeGame(g: GameState) {
+  const { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop } = g
+  return { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop }
+}
+
 export function saveGame(g: GameState): void {
   try {
-    const { level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop } = g
-    localStorage.setItem(KEY, JSON.stringify({ level, experience, inventory, fire, rewards, gatherEndsAt, lastEventAt, energy, shop }))
+    localStorage.setItem(KEY, JSON.stringify(serializeGame(g)))
   } catch {
     // storage full/unavailable: ignore
   }
@@ -19,11 +24,19 @@ export function saveGame(g: GameState): void {
 
 /** Loads save (tolerant to missing fields) and advances the fire to `now`. */
 export function loadGame(now: number): GameState {
-  const fresh = createGame(now)
   try {
     const raw = localStorage.getItem(KEY)
-    if (!raw) return fresh
-    const d = JSON.parse(raw)
+    return raw ? parseGame(JSON.parse(raw), now) : createGame(now)
+  } catch {
+    return createGame(now)
+  }
+}
+
+/** Tolerant parse of a save (local or cloud), advanced to `now`. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function parseGame(d: any, now: number): GameState {
+  const fresh = createGame(now)
+  try {
     const inv = d.inventory ?? {}
     const f = d.fire ?? {}
     const g: GameState = {
@@ -39,7 +52,8 @@ export function loadGame(now: number): GameState {
         intensity: num(f.intensity, 0),
         fuelSeconds: num(f.fuelSeconds, 0),
         isBurning: f.isBurning === true,
-        lastUpdated: num(f.lastUpdated, now),
+        // never in the future (clock of another device ahead), or the fire would freeze
+        lastUpdated: Math.min(now, num(f.lastUpdated, now)),
         boostUntil: num(f.boostUntil, 0),
         burnSeconds: num(f.burnSeconds, 0),
         totalBurnSeconds: num(f.totalBurnSeconds, 0),
@@ -81,13 +95,16 @@ export function saveHistory(h: HistoryEntry[]): void {
 
 export function loadHistory(): HistoryEntry[] {
   try {
-    const d = JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]')
-    if (!Array.isArray(d)) return []
-    return d.filter(
-      (e): e is HistoryEntry =>
-        e && Number.isFinite(e.id) && Number.isFinite(e.at) && typeof e.text === 'string' && typeof e.kind === 'string',
-    )
+    return parseHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) ?? '[]'))
   } catch {
     return []
   }
+}
+
+export function parseHistory(d: unknown): HistoryEntry[] {
+  if (!Array.isArray(d)) return []
+  return d.filter(
+    (e): e is HistoryEntry =>
+      e && Number.isFinite(e.id) && Number.isFinite(e.at) && typeof e.text === 'string' && typeof e.kind === 'string',
+  )
 }

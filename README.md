@@ -1,6 +1,6 @@
 # Ember
 
-Juego casual y tranquilo para mantener viva una fogata. Webapp mobile-first instalable (PWA), sin backend ni login.
+Juego casual y tranquilo para mantener viva una fogata. Webapp mobile-first instalable (PWA), jugable sin conexión. Login con Google opcional para sincronizar el progreso (Supabase).
 
 Demo: https://aallvi.github.io/fogata-game/
 
@@ -32,7 +32,7 @@ npm run deploy   # publica dist en GitHub Pages
 - `src/game/config`: todos los valores de balance y de render.
 - `src/game/renderer`: fogata y escenas en Pixi; solo lee estado.
 - `src/store`: Zustand (`gameStore` juego, `viewStore` vista).
-- `src/services`: persistencia (localStorage) y audio.
+- `src/services`: persistencia (localStorage), nube (Supabase) y audio.
 - `src/components`: UI en React.
 
 Más detalle de mecánicas y convenciones en [CLAUDE.md](./CLAUDE.md).

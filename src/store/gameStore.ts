@@ -41,6 +41,8 @@ interface Store extends GameState {
   equip: (id: string) => void
   unequip: (kind: ShopItem['kind']) => void
   tick: () => void
+  /** replaces the whole game with another save (cloud sync), without floats */
+  hydrate: (game: GameState, history: HistoryEntry[]) => void
 }
 
 const log = (h: HistoryEntry[], kind: HistoryKind, text: string, at = Date.now()) => pushHistory(h, at, kind, text)
@@ -66,6 +68,10 @@ export const fmtContemplated = (e: number) => fmtEnergy(Math.floor(Math.max(0, e
 
 let lastLogBucket = -1
 const initial = loadGame(Date.now())
+
+let hydrating = false
+/** True while `hydrate` runs: subscribers must not treat the change as live progress. */
+export const isHydrating = () => hydrating
 
 let floatId = 0
 const mk = (text: string, kind: FloatText['kind']): FloatText => ({ id: ++floatId, text, kind })
@@ -138,6 +144,14 @@ export const useGameStore = create<Store>((set, get) => {
     })
   },
   history: loadHistory(),
+  hydrate: (game, history) => {
+    hydrating = true
+    try {
+      set({ ...game, history, lastGather: null, lastContemplation: null })
+    } finally {
+      hydrating = false
+    }
+  },
   gather: () => {
     const g = get()
     const next = startGather(g, Date.now())
@@ -242,7 +256,7 @@ export const useGameStore = create<Store>((set, get) => {
 
 /** Live level-ups that unlock a scene show a float (nothing on load). */
 useGameStore.subscribe((s, prev) => {
-  if (s.level <= prev.level) return
+  if (hydrating || s.level <= prev.level) return
   const texts: string[] = []
   for (let l = prev.level + 1; l <= s.level; l++) texts.push(...unlockText(l))
   if (texts.length) useGameStore.setState({ floats: [...s.floats, ...texts.map((t) => mk(t, 'neutral'))] })
@@ -250,6 +264,7 @@ useGameStore.subscribe((s, prev) => {
 
 /** Floats when embers are earned (level up, lit time, offline). */
 useGameStore.subscribe((s, prev) => {
+  if (hydrating) return
   const d = earnedEmbers(s) - earnedEmbers(prev)
   if (d > 0) useGameStore.setState({ floats: [...s.floats, mk(`+${d} ${CURRENCY.name}`, 'exp')] })
 })
