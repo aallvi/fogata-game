@@ -52,6 +52,9 @@ React 19, TypeScript, Vite 8, PixiJS v8, Zustand 5, Supabase (`@supabase/supabas
 - `mergeGames`: gana el save con más xp total (empate: local); no se suman items; compras unidas sin dejar deuda; historial unido.
 - Cambio de cuenta en el mismo dispositivo: el save anterior se aparta en `ember:stash:v1:<userId>`, no se mezcla. Cerrar sesión conserva el save local.
 - Reemplazar estado siempre con `gameStore.hydrate` (sin floats; `isHydrating()` para suscriptores).
+- `deleteAccount` (Settings): RPC `delete_account` borra usuario y save (cascade); la partida local queda como invitado.
+- Estadísticas (`services/stats`): tabla `daily_visits` (1 fila por dispositivo y día), solo escribible vía RPC `track_visit`. Id aleatorio `ember:stats:v1`, enviado sin sesión: nunca vincularlo a la cuenta. Origen = `?utm_source=tiktok&utm_content=video1`. Switch en Settings; no envía en localhost. Consultas en `docs/estadisticas.sql`.
+- `public/privacidad.html`: actualizarla si cambia qué datos se guardan.
 - Preferencias visuales (escena, zoom, sonido) no se sincronizan. Cliente autoritativo: sin anti-trampas.
 - Cambio de esquema: nueva migración en `supabase/migrations` + aplicarla al remoto + revisar advisors.
 

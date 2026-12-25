@@ -10,6 +10,9 @@ export const TUTORIAL_TEXT: Record<TutorialStep, { title: string; text: string }
   end: { title: 'La fogata es tuya', text: 'Mientras tenga leña seguirá ardiendo aunque cierres el juego, y te dará recompensas. Vuelve a cuidarla.' },
 }
 
+/** Added to the last step for players without a session. */
+export const TUTORIAL_LOGIN = 'Recuerda iniciar sesión en Configuración (arriba a la derecha) para que tu partida quede guardada.'
+
 /** One-time tips shown when they become relevant, in priority order. */
 export const HINTS: readonly { id: HintId; title: string; text: string }[] = [
   { id: 'burn', title: 'Cuidado, quema', text: 'El fuego está cerca de tu límite. Si echas lo que sale en rojo en la bolsa, pierdes el ítem y energía. Al subir de nivel controlas más fuego.' },

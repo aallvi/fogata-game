@@ -42,7 +42,15 @@ const from = () => ({
 })
 
 vi.mock('./supabase', () => ({
-  supabase: { from, auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: { session: null } }) } },
+  supabase: {
+    from,
+    rpc: async () => {
+      if (failing) return fail
+      db.clear()
+      return { error: null }
+    },
+    auth: { onAuthStateChange: () => {}, getSession: async () => ({ data: { session: null } }), signOut: async () => ({ error: null }) },
+  },
 }))
 vi.mock('../audio/GameAudio', () => ({ gameAudio: new Proxy({}, { get: () => () => {} }) }))
 
@@ -58,13 +66,14 @@ async function device(disk: Disk = new Map()) {
   })
   const { useGameStore } = await import('../../store/gameStore')
   const { useCloudStore } = await import('../../store/cloudStore')
-  const { startCloudSync, syncNow } = await import('./sync')
+  const { startCloudSync, syncNow, deleteAccount } = await import('./sync')
   startCloudSync()
   return {
     disk,
     game: useGameStore,
     cloud: useCloudStore,
     sync: syncNow,
+    deleteAccount,
     login: (id: string) => {
       useCloudStore.setState({ user: { id, name: id } })
       return syncNow()
@@ -160,6 +169,29 @@ describe('cloud sync', () => {
     await a.login('u')
     expect(a.game.getState().level).toBe(6)
     expect(db.get('u')!.data.level).toBe(6)
+  })
+
+  it('deleting the account erases the cloud save and keeps the local game, also for a later account', async () => {
+    const a = await device()
+    a.game.setState({ level: 6 })
+    await a.login('u')
+    await a.deleteAccount()
+    expect(db.size).toBe(0)
+    expect(a.cloud.getState().user).toBeNull()
+    await a.sync()
+    expect(db.size).toBe(0)
+    await a.login('u2')
+    expect(a.game.getState().level).toBe(6)
+    expect(db.get('u2')!.data.level).toBe(6)
+  })
+
+  it('keeps the session when the account could not be deleted', async () => {
+    const a = await device()
+    await a.login('u')
+    failing = true
+    await a.deleteAccount()
+    expect(a.cloud.getState().user?.id).toBe('u')
+    expect(db.size).toBe(1)
   })
 
   it('waits for a contemplation to finish', async () => {

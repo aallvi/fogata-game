@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { gameAudio } from '../services/audio/GameAudio'
 import { useGameStore } from '../store/gameStore'
 import { formatDuration } from '../game/engine/FireSimulation'
+import { setStatsEnabled, useStatsStore } from '../services/stats/stats'
 import { useTutorialStore } from '../store/tutorialStore'
 import { useViewStore } from '../store/viewStore'
 import { Account } from './Account'
@@ -28,6 +29,8 @@ export function Settings() {
     document.addEventListener('pointerdown', onDown)
     return () => document.removeEventListener('pointerdown', onDown)
   }, [open])
+
+  const stats = useStatsStore((s) => s.enabled)
 
   const toggleSound = () => {
     gameAudio.start()
@@ -69,6 +72,15 @@ export function Settings() {
           </button>
           <InstallButton />
           <Account />
+          <h3>Privacidad</h3>
+          <button className="setting-row" onClick={() => setStatsEnabled(!stats)} role="switch" aria-checked={stats}>
+            <span>Estadísticas anónimas</span>
+            <i className={`switch${stats ? ' on' : ''}`} />
+          </button>
+          <a className="setting-row" href="privacidad.html">
+            <span>Política de privacidad</span>
+            <b>→</b>
+          </a>
           <h3>Fogata</h3>
           <div className="timer main">
             <span>Encendida</span>

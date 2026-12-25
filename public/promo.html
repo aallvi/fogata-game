@@ -134,6 +134,10 @@
     <a class="cta" href="./">Jugar gratis</a>
     <a class="alt" href="landing.html">Instalar en mi celular</a>
   </div>
-  <footer>Ember · Gratis · Cuenta opcional, sin anuncios · Funciona sin conexión</footer>
+  <footer>Ember · Gratis · Cuenta opcional, sin anuncios · Funciona sin conexión · <a href="privacidad.html" style="color:inherit">Privacidad</a></footer>
+<script>
+  // keep ?utm_source=... so the game knows which link brought the player
+  if (location.search) document.querySelectorAll('a[href="./"], a[href="landing.html"]').forEach(function (a) { a.href = a.getAttribute('href') + location.search })
+</script>
 </body>
 </html>

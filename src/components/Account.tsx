@@ -1,4 +1,5 @@
-import { signIn, signOut } from '../services/cloud/sync'
+import { useState } from 'react'
+import { deleteAccount, signIn, signOut } from '../services/cloud/sync'
 import { supabase } from '../services/cloud/supabase'
 import { useCloudStore } from '../store/cloudStore'
 
@@ -8,6 +9,7 @@ export function Account() {
   const user = useCloudStore((s) => s.user)
   const online = useCloudStore((s) => s.online)
   const status = useCloudStore((s) => s.status)
+  const [confirming, setConfirming] = useState(false)
   if (!supabase) return null
 
   return (
@@ -19,6 +21,17 @@ export function Account() {
           <button className="setting-row" onClick={() => void signOut()} disabled={!online}>
             <span>Cerrar sesión</span>
           </button>
+          {confirming ? (
+            <div className="account-confirm" role="alertdialog" aria-label="Eliminar cuenta">
+              <p>Se borran tu cuenta y la partida en la nube. No se puede deshacer. La partida de este dispositivo se conserva.</p>
+              <button onClick={() => setConfirming(false)}>Cancelar</button>
+              <button className="danger" onClick={() => { setConfirming(false); void deleteAccount() }} disabled={!online}>Eliminar</button>
+            </div>
+          ) : (
+            <button className="setting-row" onClick={() => setConfirming(true)} disabled={!online}>
+              <span>Eliminar cuenta</span>
+            </button>
+          )}
         </>
       ) : (
         <button className="setting-row" onClick={() => void signIn()} disabled={!online}>

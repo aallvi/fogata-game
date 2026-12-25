@@ -1,9 +1,13 @@
-import { HINTS, TUTORIAL_ORDER, TUTORIAL_TEXT } from '../game/config/tutorial.config'
+import { HINTS, TUTORIAL_LOGIN, TUTORIAL_ORDER, TUTORIAL_TEXT } from '../game/config/tutorial.config'
+import { supabase } from '../services/cloud/supabase'
+import { useCloudStore } from '../store/cloudStore'
 import { useTutorialStore } from '../store/tutorialStore'
 
 /** Guided first steps, then one-time tips. Never blocks the game: the button to use glows (`.tut-*` in index.css). */
 export function Tutorial() {
   const { step, hint, replay, next, skip, dismissHint } = useTutorialStore()
+
+  const guest = useCloudStore((s) => !s.user) && supabase !== null
 
   if (step) {
     const { title, text } = TUTORIAL_TEXT[step]
@@ -13,6 +17,7 @@ export function Tutorial() {
         <div key={step} role="status">
           <b>{title}</b>
           <p>{text}</p>
+          {last && guest && <p className="tutorial-login">{TUTORIAL_LOGIN}</p>}
         </div>
         <footer>
           <span className="tutorial-dots" aria-hidden="true">

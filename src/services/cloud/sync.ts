@@ -103,10 +103,11 @@ async function syncOnce(userId: string): Promise<boolean> {
 }
 
 let running: Promise<void> | null = null
+let deleting = false
 
 async function run() {
   const user = cloud.getState().user
-  if (!user || !navigator.onLine || useGameStore.getState().contemplatingSince > 0) return
+  if (!user || deleting || !navigator.onLine || useGameStore.getState().contemplatingSince > 0) return
   cloud.setState({ status: 'syncing' })
   try {
     if (meta && meta.userId !== user.id) switchAccount(meta, user.id)
@@ -143,6 +144,29 @@ export async function signOut() {
   await syncNow()
   const { error } = await supabase.auth.signOut({ scope: 'local' })
   if (error) useGameStore.getState().notice('No se pudo cerrar sesión')
+}
+
+/** Erases the account and its cloud save. The local game stays, as a guest's. */
+export async function deleteAccount() {
+  const user = cloud.getState().user
+  if (!supabase || !user || deleting) return
+  deleting = true // no sync in between: it would tie this device again to the erased account
+  try {
+    await running
+    const { error } = await supabase.rpc('delete_account')
+    if (error) throw error
+    meta = null
+    localStorage.removeItem(META_KEY)
+    localStorage.removeItem(stashKey(user.id))
+    await supabase.auth.signOut({ scope: 'local' })
+    cloud.setState({ user: null, status: 'idle' })
+    useGameStore.getState().notice('Cuenta eliminada')
+  } catch (e) {
+    console.warn('[account]', e)
+    useGameStore.getState().notice('No se pudo eliminar la cuenta')
+  } finally {
+    deleting = false
+  }
 }
 
 function setUser(u: User | null | undefined) {

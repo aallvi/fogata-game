@@ -50,13 +50,14 @@
     </ol>
   </div>
   <p class="done" id="done">Ya está instalada 🔥</p>
+  <a class="play" href="privacidad.html">Privacidad</a>
 <script>
   var deferred = null
   var btn = document.getElementById('install')
   var guide = document.getElementById('guide')
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.userAgent.indexOf('Mac') > -1 && navigator.maxTouchPoints > 1)
   var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
-  if (standalone) location.replace('./')
+  if (standalone) location.replace('./' + location.search)
   window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e })
   window.addEventListener('appinstalled', function () {
     btn.style.display = 'none'
@@ -65,8 +66,12 @@
   btn.addEventListener('click', function () {
     if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null }) }
     else if (ios) guide.classList.toggle('show')
-    else location.href = './' // browsers without install support: just play
+    else location.href = './' + location.search // browsers without install support: just play
   })
+</script>
+<script>
+  // keep ?utm_source=... so the game knows which link brought the player
+  if (location.search) document.querySelectorAll('a[href="./"], a[href="landing.html"]').forEach(function (a) { a.href = a.getAttribute('href') + location.search })
 </script>
 </body>
 </html>
